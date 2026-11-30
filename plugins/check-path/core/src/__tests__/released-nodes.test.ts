@@ -119,3 +119,31 @@ test("forgets the assets that left the view", async () => {
   expect(replaced.length).toBeGreaterThan(0);
   expect(replaced.filter((ref) => ref.deref() !== undefined)).toHaveLength(0);
 });
+
+test("keeps the assets an update reuses from the cache", async () => {
+  const checkPath = new CheckPathPlugin();
+  const player = new Player({ plugins: [checkPath] });
+
+  player.start(
+    makeFlow({
+      id: "pets",
+      type: "collection",
+      values: [
+        { asset: { id: "title", type: "text", value: "Pets" } },
+        { asset: { id: "pet-{{count}}", type: "text", value: "{{count}}" } },
+      ],
+    }),
+  );
+  const { controllers } = player.getState() as InProgressState;
+
+  controllers.data.set([["count", 1]]);
+  await vitest.waitFor(() =>
+    expect(controllers.view.currentView?.lastUpdate?.values?.[1].asset.id).toBe(
+      "pet-1",
+    ),
+  );
+
+  // The title reads no data, so the update reuses it from the cache.
+  expect(checkPath.getAsset("title")).toMatchObject({ value: "Pets" });
+  expect(checkPath.getParentProp("title")).toBe("values");
+});
