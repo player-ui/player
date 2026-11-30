@@ -76,3 +76,43 @@ test("releases the nodes a dynamic template made in earlier updates", async () =
   expect(replaced.length).toBeGreaterThan(0);
   expect(replaced.filter((ref) => ref.deref() !== undefined)).toHaveLength(0);
 });
+
+test("keeps the state of assets an update reuses from the cache", () => {
+  const player = new Player({
+    plugins: [
+      new AssetTransformPlugin([
+        [
+          { type: "counter" },
+          {
+            resolve: (asset: any, options: any, store: any) => {
+              const [count, setCount] = store.useLocalState(0);
+
+              return { ...asset, count, increment: () => setCount(count + 1) };
+            },
+          },
+        ],
+      ]),
+    ],
+  });
+
+  player.start(
+    makeFlow({
+      id: "counters",
+      type: "collection",
+      values: [
+        { asset: { id: "first", type: "counter" } },
+        { asset: { id: "second", type: "counter" } },
+      ],
+    }),
+  );
+  const { controllers } = player.getState() as InProgressState;
+  /** The counters as of the view's last update */
+  const counters = () => controllers.view.currentView?.lastUpdate?.values;
+
+  counters()?.[1].asset.increment();
+  // Only the first counter resolves again, so the second comes from the cache.
+  counters()?.[0].asset.increment();
+  counters()?.[1].asset.increment();
+
+  expect(counters()?.[1].asset.count).toBe(2);
+});

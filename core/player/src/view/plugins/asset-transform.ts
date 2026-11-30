@@ -21,12 +21,7 @@ function findUp(node: Node.Node, target: Node.Node): boolean {
  * This allows users to embed stateful data into transforms.
  */
 export class AssetTransformCorePlugin {
-  /**
-   * The state of each node a transform ran on. Weak, because dynamic templates
-   * and other plugins make new nodes on every update, and the entries of nodes
-   * no later update reaches would otherwise pile up.
-   */
-  public stateStore: WeakMap<Node.Node, LocalStateStore>;
+  public readonly stateStore: Map<Node.Node, LocalStateStore>;
   private readonly registry: TransformRegistry;
   private beforeResolveSymbol: symbol;
   private resolveSymbol: symbol;
@@ -35,7 +30,7 @@ export class AssetTransformCorePlugin {
 
   constructor(registry: TransformRegistry) {
     this.registry = registry;
-    this.stateStore = new WeakMap();
+    this.stateStore = new Map();
     this.beforeResolveSymbol = Symbol("before resolve");
     this.resolveSymbol = Symbol("resolve");
     this.beforeResolveCountSymbol = Symbol("before resolve count");
@@ -44,7 +39,7 @@ export class AssetTransformCorePlugin {
 
   apply(view: ViewInstance) {
     // Clear out everything when we create a new view
-    this.stateStore = new WeakMap();
+    this.stateStore.clear();
 
     view.hooks.resolver.tap("asset-transform", (resolver) => {
       let lastUpdatedNode: Node.Node | undefined;
@@ -109,6 +104,16 @@ export class AssetTransformCorePlugin {
 
       resolver.hooks.afterUpdate.tap("asset-transform", () => {
         lastUpdatedNode = undefined;
+
+        // Forget the state of the nodes this update didn't reach. Dynamic
+        // templates and other plugins make new nodes on every update, and the
+        // state of the ones they replace would otherwise pile up.
+        const reached = resolver.getResolveCache();
+        this.stateStore.forEach((_, node) => {
+          if (!reached.has(node)) {
+            this.stateStore.delete(node);
+          }
+        });
       });
 
       resolver.hooks.skipResolve.tap("asset-transform", (skip, node) => {
