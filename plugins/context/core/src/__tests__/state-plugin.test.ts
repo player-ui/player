@@ -355,3 +355,64 @@ test("status flips to completed after the flow ends", () => {
 
   expect(ctx.get(playerStatusContextKey)).toBe("completed");
 });
+
+const externalFlow = {
+  id: "flow-external",
+  views: [{ id: "view-1", type: "info" }],
+  data: { name: "Ada" },
+  navigation: {
+    BEGIN: "FLOW_1",
+    FLOW_1: {
+      startState: "VIEW_1",
+      VIEW_1: {
+        ref: "view-1",
+        state_type: "VIEW",
+        transitions: { "*": "EXTERNAL_1" },
+      },
+      EXTERNAL_1: {
+        ref: "host-step",
+        state_type: "EXTERNAL",
+        transitions: { "*": "END_Done" },
+      },
+      END_Done: { state_type: "END", outcome: "done" },
+    },
+  },
+};
+
+test("clears view and validation context when transitioning to an external state", () => {
+  const ctx = new ContextPlugin();
+  const player = new Player({ plugins: [ctx, new StateContextPlugin()] });
+  player.start(externalFlow as any);
+  expect(ctx.get(viewIdContextKey)).toBe("view-1");
+  expect(ctx.get(viewContextKey)).toBeDefined();
+
+  const onView = vitest.fn();
+  ctx.subscribe(viewContextKey, onView);
+
+  (player.getState() as any).controllers.flow.transition("Next");
+
+  expect(ctx.get(flowStateContextKey)).toBe("EXTERNAL_1");
+  expect(ctx.get(viewIdContextKey)).toBeUndefined();
+  expect(ctx.get(viewContextKey)).toBeUndefined();
+  expect(ctx.get(validationContextKey)).toBeUndefined();
+  expect(ctx.get(playerStateContextKey)!.view).toBeUndefined();
+  expect(onView).toHaveBeenLastCalledWith(undefined, expect.anything());
+});
+
+test("clears live context when the player ends", async () => {
+  const ctx = new ContextPlugin();
+  const player = new Player({ plugins: [ctx, new StateContextPlugin()] });
+  player.start(minimalFlow as any);
+  (player.getState() as any).controllers.flow.transition("Next");
+
+  await vitest.waitFor(() => expect(ctx.history()).toHaveLength(1));
+
+  expect(ctx.get(viewIdContextKey)).toBeUndefined();
+  expect(ctx.get(viewContextKey)).toBeUndefined();
+  expect(ctx.get(dataContextKey)).toBeUndefined();
+  expect(ctx.get(transitionActionKey)).toBeUndefined();
+  expect(ctx.get(setDataActionKey)).toBeUndefined();
+  expect(ctx.get(flowIdContextKey)).toBeUndefined();
+  expect(ctx.get(playerStateContextKey)!.view).toBeUndefined();
+  expect(ctx.get(playerStateContextKey)!.flow).toBeUndefined();
+});

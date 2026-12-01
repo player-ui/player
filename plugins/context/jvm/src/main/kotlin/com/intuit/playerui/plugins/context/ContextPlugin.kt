@@ -6,7 +6,9 @@ import com.intuit.playerui.core.bridge.deserialize
 import com.intuit.playerui.core.bridge.serialization.serializers.NodeSerializableFunction
 import com.intuit.playerui.core.experimental.ExperimentalPlayerApi
 import com.intuit.playerui.core.player.Player
+import com.intuit.playerui.core.player.state.ReleasedState
 import com.intuit.playerui.core.plugins.JSScriptPluginWrapper
+import com.intuit.playerui.core.plugins.PlayerPlugin
 import com.intuit.playerui.core.plugins.findPlugin
 
 /**
@@ -20,7 +22,8 @@ import com.intuit.playerui.core.plugins.findPlugin
 @OptIn(ExperimentalPlayerApi::class)
 public class ContextPlugin :
     JSScriptPluginWrapper(PLUGIN_NAME, sourcePath = BUNDLED_SOURCE_PATH),
-    NodeWrapper {
+    NodeWrapper,
+    PlayerPlugin {
     override val node: Node get() = instance
 
     /** Exposed for the inline reified [get]; not part of the public surface. */
@@ -33,6 +36,14 @@ public class ContextPlugin :
     private val unsubscribe: (String) -> Unit by NodeSerializableFunction()
     private val list: () -> List<Node> by NodeSerializableFunction()
     private val history: () -> List<Node> by NodeSerializableFunction()
+    private val clear: () -> Unit by NodeSerializableFunction()
+
+    /** Clears the context when the player is released, before its runtime goes away. */
+    override fun apply(player: Player) {
+        player.hooks.state.tap { state ->
+            if (state is ReleasedState) clear()
+        }
+    }
 
     /**
      * Store [value] under the context entry identified by [name], registering

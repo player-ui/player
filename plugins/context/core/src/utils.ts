@@ -15,3 +15,15 @@ export function getContextPlugin(player: Player): ContextPlugin {
 
   return plugin;
 }
+
+/**
+ * Flow states that don't clear the current view's entries: a `VIEW` resets
+ * them when its view is created, `ACTION` and `FLOW` states pass straight on
+ * to another state, and an `END` state keeps them for the flow's history.
+ */
+export const STATES_KEEPING_VIEW: ReadonlyArray<string> = [
+  "VIEW",
+  "ACTION",
+  "FLOW",
+  "END",
+];

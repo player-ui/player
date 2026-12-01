@@ -12,6 +12,7 @@ private enum JSMethod {
     static let unsubscribe = "unsubscribe"
     static let list = "list"
     static let history = "history"
+    static let clear = "clear"
 }
 
 /// A plugin that maintains a per-flow store of context entries keyed by string
@@ -23,6 +24,13 @@ public class ContextPlugin: JSBasePlugin, NativePlugin {
 
     override open func getUrlForFile(fileName: String) -> URL? {
         ResourceUtilities.urlForFile(name: fileName, ext: "js", bundle: Bundle.module)
+    }
+
+    /// Clears the context before the plugin lets go of its `JSContext`, so a
+    /// host that unloads the player doesn't leave stale entries behind.
+    override public func teardown() {
+        pluginRef?.invokeMethod(JSMethod.clear, withArguments: [])
+        super.teardown()
     }
 
     /// Store `value` under the context entry identified by `name`, registering

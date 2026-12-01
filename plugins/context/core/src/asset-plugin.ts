@@ -3,7 +3,7 @@ import type { Asset, Player, PlayerPlugin } from "@player-ui/player";
 import { Registry } from "@player-ui/partial-match-registry";
 import { defineContextKey } from "./key";
 import { AssetContextPluginSymbol } from "./symbols";
-import { getContextPlugin } from "./utils";
+import { getContextPlugin, STATES_KEEPING_VIEW } from "./utils";
 import {
   findNestedAssets,
   getPath,
@@ -112,18 +112,6 @@ const isAssetWrapper = (value: unknown): value is { asset: Asset } =>
   value !== null &&
   typeof value === "object" &&
   isAsset((value as { asset?: unknown }).asset);
-
-/**
- * Flow states that don't clear the current view's entries: a `VIEW` resets
- * them when its view is created, `ACTION` and `FLOW` states pass straight on
- * to another state, and an `END` state keeps them for the flow's history.
- */
-const STATES_KEEPING_VIEW: ReadonlyArray<string> = [
-  "VIEW",
-  "ACTION",
-  "FLOW",
-  "END",
-];
 
 const isEmpty = (value: object): boolean => Object.keys(value).length === 0;
 
