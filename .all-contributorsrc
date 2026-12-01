@@ -131,7 +131,8 @@
         "doc",
         "example",
         "test",
-        "code"
+        "code",
+        "infra"
       ]
     },
     {
