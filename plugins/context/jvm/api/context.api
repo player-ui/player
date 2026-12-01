@@ -47,6 +47,11 @@ public final class com/intuit/playerui/plugins/context/ContextPlugin : com/intui
 private final class com/intuit/playerui/plugins/context/ContextPlugin$Companion {
 }
 
+final class com/intuit/playerui/plugins/context/ContextPlugin$apply$1 : kotlin/jvm/functions/Function1 {
+	public final fun invoke (Lcom/intuit/playerui/core/player/state/PlayerFlowState;)V
+	public synthetic fun invoke (Ljava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class com/intuit/playerui/plugins/context/ContextPlugin$special$$inlined$NodeSerializableFunction$default$1 : kotlin/jvm/functions/Function0 {
 	public fun <init> (Lcom/intuit/playerui/core/bridge/NodeWrapper;)V
 	public synthetic fun invoke ()Ljava/lang/Object;
@@ -90,6 +95,12 @@ public final class com/intuit/playerui/plugins/context/ContextPlugin$special$$in
 }
 
 public final class com/intuit/playerui/plugins/context/ContextPlugin$special$$inlined$NodeSerializableFunction$default$8 : kotlin/jvm/functions/Function0 {
+	public fun <init> (Lcom/intuit/playerui/core/bridge/NodeWrapper;)V
+	public synthetic fun invoke ()Ljava/lang/Object;
+	public final fun invoke ()Lkotlinx/serialization/DeserializationStrategy;
+}
+
+public final class com/intuit/playerui/plugins/context/ContextPlugin$special$$inlined$NodeSerializableFunction$default$9 : kotlin/jvm/functions/Function0 {
 	public fun <init> (Lcom/intuit/playerui/core/bridge/NodeWrapper;)V
 	public synthetic fun invoke ()Ljava/lang/Object;
 	public final fun invoke ()Lkotlinx/serialization/DeserializationStrategy;
