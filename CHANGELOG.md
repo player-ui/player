@@ -1,3 +1,28 @@
+# 1.5.0-next.1 (Tue Dec 01 2026)
+
+### Release Notes
+
+#### Clear Context on External State and on Teardown ([#980](https://github.com/player-ui/player/pull/980))
+
+Clear context on `External` state and on teardown
+
+---
+
+#### 🐛 Bug Fix
+
+- Clear Context on External State and on Teardown [#980](https://github.com/player-ui/player/pull/980) ([@KetanReddy](https://github.com/KetanReddy))
+- Fix broken README images after docs move to Astro [#979](https://github.com/player-ui/player/pull/979) ([@KVSRoyal](https://github.com/KVSRoyal))
+- tear down plugins on unload to fix crash in BaseBeaconPlugin.beacon [#977](https://github.com/player-ui/player/pull/977) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Move all contributing docs to docs site [#972](https://github.com/player-ui/player/pull/972) ([@KVSRoyal](https://github.com/KVSRoyal))
+
+#### Authors: 3
+
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+
+---
+
 # 1.5.0-next.0 (Tue Nov 17 2026)
 
 ### Release Notes
