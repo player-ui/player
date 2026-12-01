@@ -30,8 +30,9 @@ public final class com/intuit/playerui/plugins/context/ContextEntryDescriptor$Co
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/intuit/playerui/plugins/context/ContextPlugin : com/intuit/playerui/core/plugins/JSScriptPluginWrapper, com/intuit/playerui/core/bridge/NodeWrapper {
+public final class com/intuit/playerui/plugins/context/ContextPlugin : com/intuit/playerui/core/plugins/JSScriptPluginWrapper, com/intuit/playerui/core/bridge/NodeWrapper, com/intuit/playerui/core/plugins/PlayerPlugin {
 	public fun <init> ()V
+	public fun apply (Lcom/intuit/playerui/core/player/Player;)V
 	public final fun getGetByName ()Lkotlin/jvm/functions/Function1;
 	public fun getNode ()Lcom/intuit/playerui/core/bridge/Node;
 	public final fun has (Ljava/lang/String;)Z

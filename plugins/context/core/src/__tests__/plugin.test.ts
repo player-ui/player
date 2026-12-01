@@ -587,3 +587,28 @@ test("getContextPlugin returns the existing plugin or registers a new one", () =
   const created = getContextPlugin(fresh);
   expect(fresh.findPlugin<ContextPlugin>(ContextPluginSymbol)).toBe(created);
 });
+
+test("clear drops live values, keeps transforms and subscriptions, and skips history", () => {
+  const plugin = new ContextPlugin();
+  const a = defineContextKey<number>("test.clear.a", "a");
+  const double = defineContextKey<number>("test.clear.double", "double");
+  plugin.registerTransform(double, {
+    sources: [a],
+    compute: (read) => (read(a) ?? 0) * 2,
+  });
+  plugin.set(a, 2);
+  const onA = vitest.fn();
+  plugin.subscribe(a, onA);
+
+  plugin.clear();
+
+  expect(plugin.has(a)).toBe(false);
+  expect(plugin.get(a)).toBeUndefined();
+  expect(plugin.get(double)).toBe(0);
+  expect(onA).toHaveBeenLastCalledWith(undefined, expect.anything());
+  expect(plugin.history()).toHaveLength(0);
+
+  plugin.set(a, 3);
+  expect(plugin.get(double)).toBe(6);
+  expect(onA).toHaveBeenLastCalledWith(3, expect.anything());
+});

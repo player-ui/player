@@ -1,6 +1,6 @@
 import type { Player, PlayerPlugin } from "@player-ui/player";
 import { defineContextKey } from "./key";
-import { getContextPlugin } from "./utils";
+import { getContextPlugin, STATES_KEEPING_VIEW } from "./utils";
 import type { ContextKey } from "./types";
 
 /** Set a single binding in the Player data model. */
@@ -155,9 +155,11 @@ export class StateContextPlugin implements PlayerPlugin {
       Parameters<typeof player.hooks.validationController.tap>[1]
     >[0];
     let validationController: ValidationControllerLike | undefined;
+    // False while the flow is in a state without a view (e.g. EXTERNAL).
+    let viewActive = false;
 
     const publishValidation = () => {
-      if (!validationController) return;
+      if (!validationController || !viewActive) return;
       const byBinding: Record<string, ReadonlyArray<ContextValidation>> = {};
       let canTransition = true;
       validationController.getBindings().forEach((binding) => {
@@ -254,6 +256,17 @@ export class StateContextPlugin implements PlayerPlugin {
       ctx.set(transitionActionKey, transition);
 
       flowController.hooks.flow.tap(this.name, (flowInstance) => {
+        // A state without a view (e.g. one the host handles) leaves nothing
+        // on screen: drop the previous view's entries.
+        flowInstance.hooks.transition.tap(this.name, (_from, to) => {
+          if (!STATES_KEEPING_VIEW.includes(to.value.state_type)) {
+            viewActive = false;
+            ctx.delete(viewIdContextKey);
+            ctx.delete(viewContextKey);
+            ctx.delete(validationContextKey);
+          }
+        });
+
         const recordState = () => {
           const name = flowInstance.currentState?.name;
           if (name) {
@@ -272,6 +285,7 @@ export class StateContextPlugin implements PlayerPlugin {
 
     player.hooks.viewController.tap(this.name, (viewController) => {
       viewController.hooks.view.tap(this.name, (view) => {
+        viewActive = true;
         const id = view.initialView?.id;
         if (id) {
           ctx.set(viewIdContextKey, id);

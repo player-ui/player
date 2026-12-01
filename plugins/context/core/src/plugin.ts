@@ -119,6 +119,26 @@ export class ContextPlugin implements PlayerPlugin {
     }
   }
 
+  /**
+   * Drop every live value, as when the player is unloaded from its host.
+   * Transforms and subscriptions are kept, and subscribers are told each
+   * key's new value (`undefined`, or a transform's recomputed value). Unlike
+   * a flow ending, nothing is pushed onto the history.
+   */
+  clear(): void {
+    const cleared = this.store
+      .list()
+      .filter((entry) => entry.hasValue || entry.hasTransform);
+    this.rotateStore();
+    this.currentFlowId = undefined;
+    for (const { symbol, description } of cleared) {
+      const key: ContextKey = { symbol, description };
+      const value = this.store.get(key);
+      this.lastNotified.set(symbol, value);
+      this.notify(key, value);
+    }
+  }
+
   get<Value>(key: ContextKey<Value>): Value | undefined {
     const raw = this.store.get(key);
     const resolved = this.hooks.resolveValue.call(raw, key);
