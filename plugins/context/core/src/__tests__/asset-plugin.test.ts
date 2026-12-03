@@ -1,4 +1,4 @@
-import { describe, test, expect, vitest } from "vitest";
+import { beforeEach, describe, test, expect, vitest } from "vitest";
 import { NodeType, Player } from "@player-ui/player";
 import type { InProgressState, PlayerPlugin } from "@player-ui/player";
 import { ReferenceAssetsPlugin } from "@player-ui/reference-assets-plugin";
@@ -1114,6 +1114,11 @@ describe("handlers", () => {
   const dataSpy = vitest.fn((value: unknown) => `saw ${String(value)}`);
   const actionSpy = vitest.fn(() => "done");
 
+  beforeEach(() => {
+    dataSpy.mockClear();
+    actionSpy.mockClear();
+  });
+
   const handlerRegistrations = (
     fields: Record<string, (asset: any) => unknown>,
   ): AssetContextRegistration[] => [
@@ -1164,7 +1169,6 @@ describe("handlers", () => {
   });
 
   test("calls a data handler by id with the value", () => {
-    dataSpy.mockClear();
     const { ctx } = startText(
       handlerRegistrations({
         [DATA_HANDLERS_KEY]: () => [{ id: "d", handler: dataSpy }],
@@ -1176,7 +1180,6 @@ describe("handlers", () => {
   });
 
   test("calls an action handler by id with no arguments", () => {
-    actionSpy.mockClear();
     const { ctx } = startText(
       handlerRegistrations({
         [ACTION_HANDLERS_KEY]: () => [{ id: "x", handler: actionSpy }],
@@ -1235,10 +1238,23 @@ describe("handlers", () => {
       }),
     );
 
-    expect(() => callData(ctx)("d", 1)).toThrow("boom");
-    expect(() => callData(ctx)("d", 1)).not.toThrow(UnknownHandlerError);
-    expect(() => callAction(ctx)("x")).toThrow("boom");
-    expect(() => callAction(ctx)("x")).not.toThrow(UnknownHandlerError);
+    const catchError = (run: () => unknown): unknown => {
+      try {
+        run();
+      } catch (error) {
+        return error;
+      }
+      throw new Error("expected the handler to throw");
+    };
+
+    for (const run of [
+      () => callData(ctx)("d", 1),
+      () => callAction(ctx)("x"),
+    ]) {
+      const caught = catchError(run);
+      expect(caught).toBe(boom);
+      expect(caught).not.toBeInstanceOf(UnknownHandlerError);
+    }
   });
 
   test("drops a malformed reserved value and keeps the view working", () => {
@@ -1343,7 +1359,10 @@ describe("handlers", () => {
 
     const parent = ctx.get(assetContextKey("profile"));
     expect(parent).not.toHaveProperty(ACTION_HANDLERS_KEY);
-    const items = parent?.items as AssetContext[];
+    const items = parent?.items;
+    if (!Array.isArray(items)) {
+      throw new Error("expected collated items");
+    }
     expect(items.length).toBeGreaterThan(0);
     items.forEach((item) =>
       expect(item).not.toHaveProperty(ACTION_HANDLERS_KEY),
@@ -1358,7 +1377,7 @@ describe("handlers", () => {
     );
     transition(player);
 
-    expect(ctx.get(callActionHandlerContextKey)).toBeTypeOf("function");
-    expect(ctx.get(callDataHandlerContextKey)).toBeTypeOf("function");
+    expect(() => callAction(ctx)("unknown-id")).toThrow(UnknownHandlerError);
+    expect(() => callData(ctx)("unknown-id", 1)).toThrow(UnknownHandlerError);
   });
 });

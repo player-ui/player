@@ -330,7 +330,8 @@ export class AssetContextPlugin implements PlayerPlugin {
      * Remove the entry of an asset that's no longer in the view, so it drops
      * out of the store, not just its value. A collating asset's entry is a
      * transform over its own fields: both go. Keys the store no longer
-     * holds, e.g. after a flow rotation, are left alone.
+     * holds, e.g. after a flow rotation, are left alone. Also releases the
+     * asset's handlers.
      */
     const clearAsset = (id: string) => {
       published.delete(id);
