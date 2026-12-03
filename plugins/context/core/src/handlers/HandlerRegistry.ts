@@ -17,27 +17,38 @@ export class HandlerRegistry {
     this.release(owner);
 
     const ids = new Set<string>();
-    entries.forEach(({ id, handler }) => {
+    for (const { id, handler } of entries) {
       const previous = this.byId.get(id);
       if (previous && previous.owner !== owner) {
-        this.idsByOwner.get(previous.owner)?.delete(id);
+        this.dropId(previous.owner, id);
       }
 
       this.byId.set(id, { owner, handler });
       ids.add(id);
-    });
+    }
 
-    this.idsByOwner.set(owner, ids);
+    if (ids.size > 0) {
+      this.idsByOwner.set(owner, ids);
+    }
   }
 
   /** Remove the ids `owner` still holds. */
   release(owner: string): void {
-    this.idsByOwner.get(owner)?.forEach((id) => {
+    for (const id of this.idsByOwner.get(owner) ?? []) {
       if (this.byId.get(id)?.owner === owner) {
         this.byId.delete(id);
       }
-    });
+    }
     this.idsByOwner.delete(owner);
+  }
+
+  /** Forget that `owner` holds `id`, dropping the owner's set once empty. */
+  private dropId(owner: string, id: string): void {
+    const ids = this.idsByOwner.get(owner);
+    ids?.delete(id);
+    if (ids?.size === 0) {
+      this.idsByOwner.delete(owner);
+    }
   }
 
   clear(): void {

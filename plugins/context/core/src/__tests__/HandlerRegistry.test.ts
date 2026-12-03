@@ -13,12 +13,9 @@ describe("HandlerRegistry", () => {
   test("throws UnknownHandlerError for an unknown id", () => {
     const registry = new HandlerRegistry();
     expect(() => registry.require("x")).toThrow(UnknownHandlerError);
-    try {
-      registry.require("x");
-    } catch (e) {
-      expect(e).toBeInstanceOf(UnknownHandlerError);
-      expect(e instanceof UnknownHandlerError && e.id).toBe("x");
-    }
+    expect(() => registry.require("x")).toThrow(
+      expect.objectContaining({ id: "x" }),
+    );
   });
 
   test("an owner can register several handlers", () => {
@@ -102,5 +99,32 @@ describe("HandlerRegistry", () => {
     registry.clear();
     expect(() => registry.require("a")).toThrow(UnknownHandlerError);
     expect(() => registry.require("b")).toThrow(UnknownHandlerError);
+  });
+
+  test("releasing an unknown owner is a no-op", () => {
+    const registry = new HandlerRegistry();
+    const a = () => "a";
+    registry.register("o", [{ id: "a", handler: a }]);
+    expect(() => registry.release("nobody")).not.toThrow();
+    expect(registry.require("a")).toBe(a);
+  });
+
+  test("a duplicate id within one register call resolves to the last entry", () => {
+    const registry = new HandlerRegistry();
+    const last = () => "last";
+    registry.register("o", [
+      { id: "a", handler: () => "first" },
+      { id: "a", handler: last },
+    ]);
+    expect(registry.require("a")).toBe(last);
+    registry.release("o");
+    expect(() => registry.require("a")).toThrow(UnknownHandlerError);
+  });
+
+  test("registering no entries clears the owner's earlier handlers", () => {
+    const registry = new HandlerRegistry();
+    registry.register("o", [{ id: "a", handler: () => "a" }]);
+    registry.register("o", []);
+    expect(() => registry.require("a")).toThrow(UnknownHandlerError);
   });
 });
