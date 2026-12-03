@@ -15,6 +15,12 @@ import {
 } from "../asset-plugin";
 import type { AssetContextRegistration } from "../asset-plugin";
 import { AssetContextPluginSymbol } from "../symbols";
+import { ACTION_HANDLERS_KEY, DATA_HANDLERS_KEY } from "../handlers/keywords";
+import {
+  callActionHandlerContextKey,
+  callDataHandlerContextKey,
+} from "../handlers/keys";
+import { UnknownHandlerError } from "../handlers/UnknownHandlerError";
 
 const textContext = defineAssetContext({ fields: { value: "value" } });
 
@@ -1101,5 +1107,258 @@ describe("view transitions", () => {
       type: "info",
       primaryInfo: { id: "summary-detail", value: "Detail" },
     });
+  });
+});
+
+describe("handlers", () => {
+  const dataSpy = vitest.fn((value: unknown) => `saw ${String(value)}`);
+  const actionSpy = vitest.fn(() => "done");
+
+  const handlerRegistrations = (
+    fields: Record<string, (asset: any) => unknown>,
+  ): AssetContextRegistration[] => [
+    [{ type: "text" }, defineAssetContext({ fields })],
+    [{ type: "input" }, inputContext],
+    [{ type: "collection" }, collectionContext],
+  ];
+
+  const startText = (
+    registrations: AssetContextRegistration[],
+    view: Record<string, unknown> = { id: "a", type: "text", value: "hi" },
+    data: Record<string, unknown> = {},
+  ) => {
+    const { ctx, player } = setup(registrations);
+    player.start(makeFlow(view, data) as any);
+    return { ctx, player };
+  };
+
+  const callData = (ctx: ContextPlugin) => {
+    const call = ctx.get(callDataHandlerContextKey);
+    if (!call) {
+      throw new Error("no data handler map");
+    }
+    return call;
+  };
+
+  const callAction = (ctx: ContextPlugin) => {
+    const call = ctx.get(callActionHandlerContextKey);
+    if (!call) {
+      throw new Error("no action handler map");
+    }
+    return call;
+  };
+
+  test("lifts handlers off the entry", () => {
+    const { ctx } = startText(
+      handlerRegistrations({
+        value: (asset) => asset.value,
+        [DATA_HANDLERS_KEY]: () => [{ id: "d", handler: dataSpy }],
+        [ACTION_HANDLERS_KEY]: () => [{ id: "x", handler: actionSpy }],
+      }),
+    );
+
+    const entry = ctx.get(assetContextKey("a"));
+    expect(entry).toEqual({ id: "a", type: "text", value: "hi" });
+    expect(entry).not.toHaveProperty(DATA_HANDLERS_KEY);
+    expect(entry).not.toHaveProperty(ACTION_HANDLERS_KEY);
+  });
+
+  test("calls a data handler by id with the value", () => {
+    dataSpy.mockClear();
+    const { ctx } = startText(
+      handlerRegistrations({
+        [DATA_HANDLERS_KEY]: () => [{ id: "d", handler: dataSpy }],
+      }),
+    );
+
+    expect(callData(ctx)("d", "Grace")).toBe("saw Grace");
+    expect(dataSpy.mock.calls).toEqual([["Grace"]]);
+  });
+
+  test("calls an action handler by id with no arguments", () => {
+    actionSpy.mockClear();
+    const { ctx } = startText(
+      handlerRegistrations({
+        [ACTION_HANDLERS_KEY]: () => [{ id: "x", handler: actionSpy }],
+      }),
+    );
+
+    expect(callAction(ctx)("x")).toBe("done");
+    expect(actionSpy.mock.calls[0]).toEqual([]);
+  });
+
+  test("an asset can register several handlers", () => {
+    const groupA = vitest.fn(() => "A");
+    const groupB = vitest.fn(() => "B");
+    const { ctx } = startText(
+      handlerRegistrations({
+        [ACTION_HANDLERS_KEY]: () => [
+          { id: "group-a", handler: groupA },
+          { id: "group-b", handler: groupB },
+        ],
+      }),
+    );
+
+    expect(callAction(ctx)("group-a")).toBe("A");
+    expect(callAction(ctx)("group-b")).toBe("B");
+    expect(groupA).toHaveBeenCalledTimes(1);
+    expect(groupB).toHaveBeenCalledTimes(1);
+  });
+
+  test("throws UnknownHandlerError for an unknown id from both maps", () => {
+    const { ctx } = startText(handlerRegistrations({}));
+
+    expect(() => callData(ctx)("nope", 1)).toThrow(UnknownHandlerError);
+    expect(() => callAction(ctx)("nope")).toThrow(UnknownHandlerError);
+  });
+
+  test("a handler's own error propagates unchanged", () => {
+    const boom = new Error("boom");
+    const { ctx } = startText(
+      handlerRegistrations({
+        [DATA_HANDLERS_KEY]: () => [
+          {
+            id: "d",
+            handler: () => {
+              throw boom;
+            },
+          },
+        ],
+        [ACTION_HANDLERS_KEY]: () => [
+          {
+            id: "x",
+            handler: () => {
+              throw boom;
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(() => callData(ctx)("d", 1)).toThrow("boom");
+    expect(() => callData(ctx)("d", 1)).not.toThrow(UnknownHandlerError);
+    expect(() => callAction(ctx)("x")).toThrow("boom");
+    expect(() => callAction(ctx)("x")).not.toThrow(UnknownHandlerError);
+  });
+
+  test("drops a malformed reserved value and keeps the view working", () => {
+    const { ctx, player } = setup(
+      handlerRegistrations({
+        value: (asset) => asset.value,
+        [DATA_HANDLERS_KEY]: (asset) => (asset.id === "a" ? "nope" : []),
+      }),
+    );
+    const warn = vitest.spyOn(player.logger, "warn");
+    player.start(
+      makeFlow({
+        id: "profile",
+        type: "collection",
+        values: [text("a", "hi"), text("b", "there")],
+      }) as any,
+    );
+
+    expect(ctx.get(assetContextKey("a"))).toEqual({
+      id: "a",
+      type: "text",
+      value: "hi",
+    });
+    expect(ctx.get(assetContextKey("a"))).not.toHaveProperty(DATA_HANDLERS_KEY);
+    expect(ctx.get(assetContextKey("b"))?.value).toBe("there");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain('"a"');
+  });
+
+  test("warns once for a single asset with a malformed reserved value", () => {
+    const { ctx, player } = setup(
+      handlerRegistrations({ [ACTION_HANDLERS_KEY]: () => 42 }),
+    );
+    const warn = vitest.spyOn(player.logger, "warn");
+    player.start(makeFlow({ id: "a", type: "text", value: "hi" }) as any);
+
+    expect(ctx.get(assetContextKey("a"))).toEqual({ id: "a", type: "text" });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  test("re-publishing replaces the handlers", async () => {
+    const { ctx, player } = startText(
+      [
+        [
+          { type: "input" },
+          defineAssetContext({
+            fields: { value: "value" },
+            extract: (asset: any) => ({
+              [DATA_HANDLERS_KEY]: [
+                { id: "current", handler: () => asset.value },
+              ],
+            }),
+          }),
+        ],
+      ],
+      { id: "name-input", type: "input", binding: "data.name" },
+      { data: { name: "Ada" } },
+    );
+    expect(callData(ctx)("current", undefined)).toBe("Ada");
+
+    dataController(player).set([["data.name", "Grace"]]);
+
+    await vitest.waitFor(() =>
+      expect(callData(ctx)("current", undefined)).toBe("Grace"),
+    );
+  });
+
+  test("collating parent: parent and child handlers are callable and neither appears in the parent's entry", () => {
+    const parentSpy = vitest.fn(() => "parent");
+    const childSpy = vitest.fn(() => "child");
+    const { ctx } = startText(
+      [
+        [
+          { type: "collection" },
+          defineAssetContext({
+            fields: {
+              [ACTION_HANDLERS_KEY]: () => [
+                { id: "parent-action", handler: parentSpy },
+              ],
+            },
+            collate: [{ slot: "values", as: "items" }],
+          }),
+        ],
+        [
+          { type: "input" },
+          defineAssetContext({
+            fields: {
+              binding: "binding",
+              [ACTION_HANDLERS_KEY]: () => [
+                { id: "child-action", handler: childSpy },
+              ],
+            },
+          }),
+        ],
+      ],
+      profileView,
+      profileData,
+    );
+
+    expect(callAction(ctx)("parent-action")).toBe("parent");
+    expect(callAction(ctx)("child-action")).toBe("child");
+
+    const parent = ctx.get(assetContextKey("profile"));
+    expect(parent).not.toHaveProperty(ACTION_HANDLERS_KEY);
+    const items = parent?.items as AssetContext[];
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach((item) =>
+      expect(item).not.toHaveProperty(ACTION_HANDLERS_KEY),
+    );
+  });
+
+  test("the maps outlive a flow ending", () => {
+    const { ctx, player } = startText(
+      handlerRegistrations({
+        [ACTION_HANDLERS_KEY]: () => [{ id: "x", handler: actionSpy }],
+      }),
+    );
+    transition(player);
+
+    expect(ctx.get(callActionHandlerContextKey)).toBeTypeOf("function");
+    expect(ctx.get(callDataHandlerContextKey)).toBeTypeOf("function");
   });
 });

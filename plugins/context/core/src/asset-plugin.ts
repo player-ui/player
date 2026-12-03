@@ -18,6 +18,12 @@ import type {
   NestedAssetOptions,
 } from "./asset-descriptor";
 import type { ContextPlugin } from "./plugin";
+import { HandlerRegistry } from "./handlers/HandlerRegistry";
+import {
+  callActionHandlerContextKey,
+  callDataHandlerContextKey,
+} from "./handlers/keys";
+import { liftHandlers } from "./handlers/liftHandlers";
 import type { ContextKey, ContextReader } from "./types";
 
 /**
@@ -277,6 +283,22 @@ export class AssetContextPlugin implements PlayerPlugin {
       isDescribed: (asset) => this.getDescriptor(asset) !== undefined,
     };
 
+    const dataHandlers = new HandlerRegistry();
+    const actionHandlers = new HandlerRegistry();
+    const callDataHandler = (id: string, value: unknown) =>
+      dataHandlers.require(id)(value);
+    const callActionHandler = (id: string) => actionHandlers.require(id)();
+    // Constant, source-less transforms: unlike plain values, they survive the
+    // store rotation at the end of a flow.
+    ctx.registerTransform(callDataHandlerContextKey, {
+      sources: [],
+      compute: () => callDataHandler,
+    });
+    ctx.registerTransform(callActionHandlerContextKey, {
+      sources: [],
+      compute: () => callActionHandler,
+    });
+
     let assetIds: ReadonlyArray<string> = [];
     /** collated asset id -> id of the ancestor it's hidden under */
     const collatedBy = new Map<string, string>();
@@ -312,6 +334,8 @@ export class AssetContextPlugin implements PlayerPlugin {
      */
     const clearAsset = (id: string) => {
       published.delete(id);
+      dataHandlers.release(id);
+      actionHandlers.release(id);
       collatedBy.delete(id);
       collatedBy.forEach((parentId, childId) => {
         if (parentId === id) {
@@ -555,7 +579,17 @@ export class AssetContextPlugin implements PlayerPlugin {
       asset: Asset,
       descriptor: AssetContextDescriptor<any>,
     ) => {
-      const entry = toAssetContext(descriptor, asset, nestedOptions);
+      const lifted = liftHandlers(
+        toAssetContext(descriptor, asset, nestedOptions),
+      );
+      const { entry } = lifted;
+      dataHandlers.register(asset.id, lifted.dataHandlers);
+      actionHandlers.register(asset.id, lifted.actionHandlers);
+      if (lifted.invalid > 0) {
+        player.logger.warn(
+          `Asset "${asset.id}" has ${lifted.invalid} malformed handler value(s); ignored`,
+        );
+      }
       const collates = Boolean(descriptor.collate?.length);
 
       if (collates) {
