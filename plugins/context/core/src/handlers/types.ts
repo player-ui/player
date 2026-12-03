@@ -2,7 +2,7 @@
  * A registered handler. Handlers are synchronous and their return value is
  * passed through unchanged.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- needed so DataHandler and ActionHandler are assignable to Handler
 export type Handler = (...args: any[]) => unknown;
 
 /** A handler invoked with a single value, passed through unchanged. */
