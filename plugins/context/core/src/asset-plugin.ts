@@ -408,6 +408,8 @@ export class AssetContextPlugin implements PlayerPlugin {
       lastSynced = undefined;
       lastResolved.clear();
       collatedBy.clear();
+      dataHandlers.clear();
+      actionHandlers.clear();
       ctx.set(collatedAssetIdsContextKey, []);
       publishAssetIds([]);
     };
@@ -639,6 +641,12 @@ export class AssetContextPlugin implements PlayerPlugin {
           resolver.hooks.afterUpdate.tap(this.name, syncView);
         });
       });
+    });
+
+    // Handlers belong to the flow; the maps themselves stay for the next one.
+    player.hooks.onEnd.tap(this.name, () => {
+      dataHandlers.clear();
+      actionHandlers.clear();
     });
 
     // A state without a view (e.g. one the host handles) leaves no assets on

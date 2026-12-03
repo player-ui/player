@@ -1380,4 +1380,154 @@ describe("handlers", () => {
     expect(() => callAction(ctx)("unknown-id")).toThrow(UnknownHandlerError);
     expect(() => callData(ctx)("unknown-id", 1)).toThrow(UnknownHandlerError);
   });
+
+  describe("lifecycle", () => {
+    /** Every described asset registers a data handler named after its id. */
+    const perAssetHandlers = (): AssetContextRegistration[] => {
+      const withHandler = (type: string, extra: Record<string, string>) =>
+        [
+          { type },
+          defineAssetContext({
+            fields: {
+              ...extra,
+              [DATA_HANDLERS_KEY]: (asset: any) => [
+                { id: `${asset.id}-h`, handler: dataSpy },
+              ],
+            },
+          }),
+        ] satisfies AssetContextRegistration;
+      return [
+        withHandler("text", { value: "value" }),
+        withHandler("input", { binding: "binding" }),
+        withHandler("collection", {}),
+      ];
+    };
+
+    const conditionalView = {
+      id: "profile",
+      type: "collection",
+      values: [
+        input("name-input", "data.name", "Name"),
+        {
+          applicability: "{{data.showEmail}}",
+          ...input("email-input", "data.email", "Email"),
+        },
+      ],
+    };
+    const conditionalData = { data: { name: "Ada", showEmail: true } };
+
+    const setShowEmail = (player: Player, value: boolean) =>
+      dataController(player).set([["data.showEmail", value]]);
+
+    test("removes handlers when the asset stops being applicable", async () => {
+      const { ctx, player } = startText(
+        perAssetHandlers(),
+        conditionalView,
+        conditionalData,
+      );
+      expect(() => callData(ctx)("email-input-h", 1)).not.toThrow();
+
+      setShowEmail(player, false);
+
+      await vitest.waitFor(() =>
+        expect(() => callData(ctx)("email-input-h", 1)).toThrow(
+          UnknownHandlerError,
+        ),
+      );
+      expect(() => callData(ctx)("name-input-h", 1)).not.toThrow();
+    });
+
+    test("restores handlers when the asset comes back", async () => {
+      const { ctx, player } = startText(
+        perAssetHandlers(),
+        conditionalView,
+        conditionalData,
+      );
+      setShowEmail(player, false);
+      await vitest.waitFor(() =>
+        expect(() => callData(ctx)("email-input-h", 1)).toThrow(
+          UnknownHandlerError,
+        ),
+      );
+
+      setShowEmail(player, true);
+
+      await vitest.waitFor(() =>
+        expect(() => callData(ctx)("email-input-h", 1)).not.toThrow(),
+      );
+    });
+
+    test("removes the previous view's handlers on a new view", () => {
+      const { ctx, player } = setup(perAssetHandlers());
+      player.start(
+        makeFlow(
+          { id: "first", type: "text", value: "1" },
+          {},
+          { id: "second", type: "text", value: "2" },
+        ) as any,
+      );
+      expect(() => callData(ctx)("first-h", 1)).not.toThrow();
+
+      transition(player);
+
+      expect(() => callData(ctx)("first-h", 1)).toThrow(UnknownHandlerError);
+      expect(() => callData(ctx)("second-h", 1)).not.toThrow();
+    });
+
+    test("removes handlers when the flow moves to a state without a view", () => {
+      const { ctx, player } = setup(perAssetHandlers());
+      player.start({
+        id: "flow-external",
+        views: [{ id: "first", type: "text", value: "1" }],
+        data: {},
+        navigation: {
+          BEGIN: "FLOW_1",
+          FLOW_1: {
+            startState: "VIEW_1",
+            VIEW_1: {
+              ref: "first",
+              state_type: "VIEW",
+              transitions: { "*": "EXTERNAL_1" },
+            },
+            EXTERNAL_1: {
+              ref: "host-step",
+              state_type: "EXTERNAL",
+              transitions: { "*": "END_Done" },
+            },
+            END_Done: { state_type: "END", outcome: "done" },
+          },
+        },
+      } as any);
+      expect(() => callData(ctx)("first-h", 1)).not.toThrow();
+
+      transition(player);
+
+      expect(() => callData(ctx)("first-h", 1)).toThrow(UnknownHandlerError);
+    });
+
+    test("removes handlers when the flow ends", () => {
+      const { ctx, player } = startText(perAssetHandlers());
+      const callData1 = callData(ctx);
+      const callAction1 = callAction(ctx);
+      expect(() => callData1("a-h", 1)).not.toThrow();
+
+      player.hooks.onEnd.call();
+
+      expect(() => callData1("a-h", 1)).toThrow(UnknownHandlerError);
+      expect(() => callAction1("a-h")).toThrow(UnknownHandlerError);
+    });
+
+    test("the maps work again in a second flow on the same player", async () => {
+      const { ctx, player } = startText(perAssetHandlers());
+      transition(player);
+      await vitest.waitFor(() =>
+        expect(player.getState().status).toBe("completed"),
+      );
+      expect(() => callData(ctx)("a-h", 1)).toThrow(UnknownHandlerError);
+
+      player.start(makeFlow({ id: "again", type: "text", value: "2" }) as any);
+
+      expect(callData(ctx)("again-h", 5)).toBe("saw 5");
+    });
+  });
 });
