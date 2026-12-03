@@ -1,6 +1,6 @@
 import { beforeEach, describe, test, expect, vitest } from "vitest";
 import { NodeType, Player } from "@player-ui/player";
-import type { InProgressState, PlayerPlugin } from "@player-ui/player";
+import type { Asset, InProgressState, PlayerPlugin } from "@player-ui/player";
 import { ReferenceAssetsPlugin } from "@player-ui/reference-assets-plugin";
 import { ContextPlugin } from "../plugin";
 import { defineAssetContext, prop } from "../asset-descriptor";
@@ -1382,7 +1382,7 @@ describe("handlers", () => {
   });
 
   describe("lifecycle", () => {
-    /** Every described asset registers a data handler named after its id. */
+    /** Every described asset registers a data and an action handler named after its id. */
     const perAssetHandlers = (): AssetContextRegistration[] => {
       const withHandler = (type: string, extra: Record<string, string>) =>
         [
@@ -1390,8 +1390,11 @@ describe("handlers", () => {
           defineAssetContext({
             fields: {
               ...extra,
-              [DATA_HANDLERS_KEY]: (asset: any) => [
+              [DATA_HANDLERS_KEY]: (asset: Asset) => [
                 { id: `${asset.id}-h`, handler: dataSpy },
+              ],
+              [ACTION_HANDLERS_KEY]: (asset: Asset) => [
+                { id: `${asset.id}-h`, handler: actionSpy },
               ],
             },
           }),
@@ -1426,6 +1429,7 @@ describe("handlers", () => {
         conditionalData,
       );
       expect(() => callData(ctx)("email-input-h", 1)).not.toThrow();
+      expect(() => callAction(ctx)("email-input-h")).not.toThrow();
 
       setShowEmail(player, false);
 
@@ -1434,7 +1438,11 @@ describe("handlers", () => {
           UnknownHandlerError,
         ),
       );
+      expect(() => callAction(ctx)("email-input-h")).toThrow(
+        UnknownHandlerError,
+      );
       expect(() => callData(ctx)("name-input-h", 1)).not.toThrow();
+      expect(() => callAction(ctx)("name-input-h")).not.toThrow();
     });
 
     test("restores handlers when the asset comes back", async () => {
@@ -1455,6 +1463,7 @@ describe("handlers", () => {
       await vitest.waitFor(() =>
         expect(() => callData(ctx)("email-input-h", 1)).not.toThrow(),
       );
+      expect(() => callAction(ctx)("email-input-h")).not.toThrow();
     });
 
     test("removes the previous view's handlers on a new view", () => {
@@ -1467,11 +1476,14 @@ describe("handlers", () => {
         ) as any,
       );
       expect(() => callData(ctx)("first-h", 1)).not.toThrow();
+      expect(() => callAction(ctx)("first-h")).not.toThrow();
 
       transition(player);
 
       expect(() => callData(ctx)("first-h", 1)).toThrow(UnknownHandlerError);
+      expect(() => callAction(ctx)("first-h")).toThrow(UnknownHandlerError);
       expect(() => callData(ctx)("second-h", 1)).not.toThrow();
+      expect(() => callAction(ctx)("second-h")).not.toThrow();
     });
 
     test("removes handlers when the flow moves to a state without a view", () => {
@@ -1499,10 +1511,12 @@ describe("handlers", () => {
         },
       } as any);
       expect(() => callData(ctx)("first-h", 1)).not.toThrow();
+      expect(() => callAction(ctx)("first-h")).not.toThrow();
 
       transition(player);
 
       expect(() => callData(ctx)("first-h", 1)).toThrow(UnknownHandlerError);
+      expect(() => callAction(ctx)("first-h")).toThrow(UnknownHandlerError);
     });
 
     test("removes handlers when the flow ends", () => {
@@ -1510,6 +1524,7 @@ describe("handlers", () => {
       const callData1 = callData(ctx);
       const callAction1 = callAction(ctx);
       expect(() => callData1("a-h", 1)).not.toThrow();
+      expect(() => callAction1("a-h")).not.toThrow();
 
       player.hooks.onEnd.call();
 
@@ -1524,10 +1539,12 @@ describe("handlers", () => {
         expect(player.getState().status).toBe("completed"),
       );
       expect(() => callData(ctx)("a-h", 1)).toThrow(UnknownHandlerError);
+      expect(() => callAction(ctx)("a-h")).toThrow(UnknownHandlerError);
 
       player.start(makeFlow({ id: "again", type: "text", value: "2" }) as any);
 
       expect(callData(ctx)("again-h", 5)).toBe("saw 5");
+      expect(callAction(ctx)("again-h")).toBe("done");
     });
   });
 });
