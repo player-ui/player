@@ -31,6 +31,8 @@ describe("liftHandlers", () => {
     expect(result.actionHandlers).toStrictEqual([other]);
     expect(result.invalid).toBe(0);
     expect(isHandlerEntry).toHaveBeenCalledTimes(2);
+    expect(isHandlerEntry).toHaveBeenCalledWith(good);
+    expect(isHandlerEntry).toHaveBeenCalledWith(other);
   });
 
   test("does not mutate the input entry", () => {
@@ -38,7 +40,7 @@ describe("liftHandlers", () => {
     const copy = { ...entry };
     liftHandlers(entry);
     expect(entry).toStrictEqual(copy);
-    expect(entry[DATA_HANDLERS_KEY]).toStrictEqual([good]);
+    expect(Object.keys(entry)).toStrictEqual(["id", "type", DATA_HANDLERS_KEY]);
   });
 
   test("returns empty lists when the entry has no reserved keys", () => {
@@ -73,5 +75,40 @@ describe("liftHandlers", () => {
     expect(result.invalid).toBe(1);
     expect(isHandlerEntry).toHaveBeenCalledTimes(3);
     expect(isHandlerEntry).toHaveBeenCalledWith(bad);
+  });
+
+  test("counts a null reserved value as one invalid item", () => {
+    const result = liftHandlers({
+      id: "a",
+      type: "t",
+      [DATA_HANDLERS_KEY]: null,
+    });
+    expect(result.entry).toStrictEqual({ id: "a", type: "t" });
+    expect(result.dataHandlers).toStrictEqual([]);
+    expect(result.invalid).toBe(1);
+  });
+
+  test("sums invalid across both reserved keys", () => {
+    const result = liftHandlers({
+      id: "a",
+      type: "t",
+      [DATA_HANDLERS_KEY]: "junk",
+      [ACTION_HANDLERS_KEY]: { id: "x" },
+    });
+    expect(result.entry).toStrictEqual({ id: "a", type: "t" });
+    expect(result.dataHandlers).toStrictEqual([]);
+    expect(result.actionHandlers).toStrictEqual([]);
+    expect(result.invalid).toBe(2);
+  });
+
+  test("drops a reserved key explicitly set to undefined without counting it", () => {
+    const result = liftHandlers({
+      id: "a",
+      type: "t",
+      [DATA_HANDLERS_KEY]: undefined,
+    });
+    expect(DATA_HANDLERS_KEY in result.entry).toBe(false);
+    expect(result.dataHandlers).toStrictEqual([]);
+    expect(result.invalid).toBe(0);
   });
 });

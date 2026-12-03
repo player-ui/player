@@ -22,31 +22,28 @@ export function liftHandlers(entry: AssetContext): LiftedHandlers {
   delete rest[DATA_HANDLERS_KEY];
   delete rest[ACTION_HANDLERS_KEY];
 
-  let invalid = 0;
-  const lift = (value: unknown): HandlerEntry[] => {
-    if (value === undefined) {
-      return [];
-    }
-
-    if (!Array.isArray(value)) {
-      invalid += 1;
-      return [];
-    }
-
-    const kept: HandlerEntry[] = [];
-    for (const item of value) {
-      if (isHandlerEntry(item)) {
-        kept.push(item);
-      } else {
-        invalid += 1;
+  const [data, action] = [DATA_HANDLERS_KEY, ACTION_HANDLERS_KEY].map(
+    (key): { handlers: HandlerEntry[]; invalid: number } => {
+      const value = entry[key];
+      if (value === undefined) {
+        return { handlers: [], invalid: 0 };
       }
-    }
 
-    return kept;
+      if (!Array.isArray(value)) {
+        return { handlers: [], invalid: 1 };
+      }
+
+      const handlers = value.filter((item): item is HandlerEntry =>
+        isHandlerEntry(item),
+      );
+      return { handlers, invalid: value.length - handlers.length };
+    },
+  );
+
+  return {
+    entry: rest,
+    dataHandlers: data.handlers,
+    actionHandlers: action.handlers,
+    invalid: data.invalid + action.invalid,
   };
-
-  const dataHandlers = lift(entry[DATA_HANDLERS_KEY]);
-  const actionHandlers = lift(entry[ACTION_HANDLERS_KEY]);
-
-  return { entry: rest, dataHandlers, actionHandlers, invalid };
 }
