@@ -51,6 +51,7 @@ export class HandlerRegistry {
     }
   }
 
+  /** Remove every handler from every owner. */
   clear(): void {
     this.byId.clear();
     this.idsByOwner.clear();

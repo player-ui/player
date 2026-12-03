@@ -1,6 +1,11 @@
 import { beforeEach, describe, test, expect, vitest } from "vitest";
 import { NodeType, Player } from "@player-ui/player";
-import type { Asset, InProgressState, PlayerPlugin } from "@player-ui/player";
+import type {
+  Asset,
+  Flow,
+  InProgressState,
+  PlayerPlugin,
+} from "@player-ui/player";
 import { ReferenceAssetsPlugin } from "@player-ui/reference-assets-plugin";
 import { ContextPlugin } from "../plugin";
 import { defineAssetContext, prop } from "../asset-descriptor";
@@ -60,10 +65,10 @@ const input = (id: string, binding: string, label: string) => ({
 
 /** A single-view flow (plus an optional second view) around the given view. */
 const makeFlow = (
-  view: Record<string, unknown>,
+  view: Asset & Record<string, unknown>,
   data: Record<string, unknown> = {},
-  nextView?: Record<string, unknown>,
-) => ({
+  nextView?: Asset & Record<string, unknown>,
+): Flow => ({
   id: "flow-assets",
   views: nextView ? [view, nextView] : [view],
   data,
@@ -1120,7 +1125,7 @@ describe("handlers", () => {
   });
 
   const handlerRegistrations = (
-    fields: Record<string, (asset: any) => unknown>,
+    fields: Record<string, (asset: Asset) => unknown>,
   ): AssetContextRegistration[] => [
     [{ type: "text" }, defineAssetContext({ fields })],
     [{ type: "input" }, inputContext],
@@ -1129,11 +1134,15 @@ describe("handlers", () => {
 
   const startText = (
     registrations: AssetContextRegistration[],
-    view: Record<string, unknown> = { id: "a", type: "text", value: "hi" },
+    view: Asset & Record<string, unknown> = {
+      id: "a",
+      type: "text",
+      value: "hi",
+    },
     data: Record<string, unknown> = {},
   ) => {
     const { ctx, player } = setup(registrations);
-    player.start(makeFlow(view, data) as any);
+    player.start(makeFlow(view, data));
     return { ctx, player };
   };
 
@@ -1270,7 +1279,7 @@ describe("handlers", () => {
         id: "profile",
         type: "collection",
         values: [text("a", "hi"), text("b", "there")],
-      }) as any,
+      }),
     );
 
     expect(ctx.get(assetContextKey("a"))).toEqual({
@@ -1289,7 +1298,7 @@ describe("handlers", () => {
       handlerRegistrations({ [ACTION_HANDLERS_KEY]: () => 42 }),
     );
     const warn = vitest.spyOn(player.logger, "warn");
-    player.start(makeFlow({ id: "a", type: "text", value: "hi" }) as any);
+    player.start(makeFlow({ id: "a", type: "text", value: "hi" }));
 
     expect(ctx.get(assetContextKey("a"))).toEqual({ id: "a", type: "text" });
     expect(warn).toHaveBeenCalledTimes(1);
@@ -1302,7 +1311,7 @@ describe("handlers", () => {
           { type: "input" },
           defineAssetContext({
             fields: { value: "value" },
-            extract: (asset: any) => ({
+            extract: (asset: Asset) => ({
               [DATA_HANDLERS_KEY]: [
                 { id: "current", handler: () => asset.value },
               ],
@@ -1473,7 +1482,7 @@ describe("handlers", () => {
           { id: "first", type: "text", value: "1" },
           {},
           { id: "second", type: "text", value: "2" },
-        ) as any,
+        ),
       );
       expect(() => callData(ctx)("first-h", 1)).not.toThrow();
       expect(() => callAction(ctx)("first-h")).not.toThrow();
@@ -1488,7 +1497,7 @@ describe("handlers", () => {
 
     test("removes handlers when the flow moves to a state without a view", () => {
       const { ctx, player } = setup(perAssetHandlers());
-      player.start({
+      const externalFlow: Flow = {
         id: "flow-external",
         views: [{ id: "first", type: "text", value: "1" }],
         data: {},
@@ -1509,7 +1518,8 @@ describe("handlers", () => {
             END_Done: { state_type: "END", outcome: "done" },
           },
         },
-      } as any);
+      };
+      player.start(externalFlow);
       expect(() => callData(ctx)("first-h", 1)).not.toThrow();
       expect(() => callAction(ctx)("first-h")).not.toThrow();
 
@@ -1541,7 +1551,7 @@ describe("handlers", () => {
       expect(() => callData(ctx)("a-h", 1)).toThrow(UnknownHandlerError);
       expect(() => callAction(ctx)("a-h")).toThrow(UnknownHandlerError);
 
-      player.start(makeFlow({ id: "again", type: "text", value: "2" }) as any);
+      player.start(makeFlow({ id: "again", type: "text", value: "2" }));
 
       expect(callData(ctx)("again-h", 5)).toBe("saw 5");
       expect(callAction(ctx)("again-h")).toBe("done");

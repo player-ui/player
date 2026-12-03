@@ -586,6 +586,8 @@ export class AssetContextPlugin implements PlayerPlugin {
         toAssetContext(descriptor, asset, nestedOptions),
       );
       const { entry } = lifted;
+      // Registered before the entry is set, so a subscriber reacting to the
+      // new entry synchronously can call its handlers right away.
       dataHandlers.register(asset.id, lifted.dataHandlers);
       actionHandlers.register(asset.id, lifted.actionHandlers);
       if (lifted.invalid > 0) {

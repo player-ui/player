@@ -595,7 +595,7 @@ const inputContext = defineAssetContext({
   fields: {
     binding: "binding",
     [DATA_HANDLERS_KEY]: (asset) => [
-      { id: asset.id, handler: (value) => setValue(asset.id, value) },
+      { id: asset.id, handler: (value: unknown) => setValue(asset.id, value) },
     ],
   },
 });
