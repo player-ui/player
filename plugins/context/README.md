@@ -330,6 +330,8 @@ carries its value type. Registration is the same either way.
 | `viewAssetIdsContextKey`                    | Ids of every described asset in the current view           |
 | `viewAssetsContextKey`                      | Top-level entries; collated descendants are nested instead |
 | `viewAllAssetsContextKey`                   | Every entry, flat, including collated descendants          |
+| `callDataHandlerContextKey`                 | `player.handlers.callData` — `(id, value) => unknown`      |
+| `callActionHandlerContextKey`               | `player.handlers.callAction` — `(id) => unknown`           |
 
 View-level lists follow document order, so a parent comes before the assets
 nested in it.
@@ -563,6 +565,95 @@ example above, if `text` isn't registered, `collate` yields only
 `{ id, status }` for each row. Register a descriptor for the nested type, or
 read its value with `each` or `fields`.
 
+### Asset handlers
+
+A descriptor can also register **handlers**: functions a consumer calls by id
+instead of reaching into the asset. An asset registers them by publishing two
+reserved fields, `$dataHandlers` and `$actionHandlers` (exported as
+`DATA_HANDLERS_KEY` and `ACTION_HANDLERS_KEY`). Each is an array of
+`{ id, handler }`. The plugin lifts both off the entry, so they never appear in
+`player.asset.<id>` or the view lists.
+
+- A **data handler** takes one value: `(value) => unknown`.
+- An **action handler** takes no arguments: `() => unknown`.
+
+An input registers one handler. A checkbox group registers one per checkbox:
+
+```ts
+import type { Asset } from "@player-ui/player";
+import {
+  ACTION_HANDLERS_KEY,
+  DATA_HANDLERS_KEY,
+  defineAssetContext,
+} from "@player-ui/context-plugin";
+
+// Your own code, called when a consumer uses a handler.
+declare function setValue(assetId: string, value: unknown): void;
+declare function toggle(optionId: string): void;
+
+const inputContext = defineAssetContext({
+  fields: {
+    binding: "binding",
+    [DATA_HANDLERS_KEY]: (asset) => [
+      { id: asset.id, handler: (value) => setValue(asset.id, value) },
+    ],
+  },
+});
+
+type CheckboxGroupAsset = Asset<"checkbox-group"> & {
+  options: Array<{ id: string }>;
+};
+
+const checkboxGroupContext = defineAssetContext<CheckboxGroupAsset>({
+  fields: {
+    [ACTION_HANDLERS_KEY]: (asset) =>
+      asset.options.map((option) => ({
+        id: option.id,
+        handler: () => toggle(option.id),
+      })),
+  },
+});
+```
+
+Consumers call handlers through two published keys:
+
+```ts
+import {
+  callActionHandlerContextKey,
+  callDataHandlerContextKey,
+} from "@player-ui/context-plugin";
+
+ctx.get(callDataHandlerContextKey)?.("name-input", "Grace");
+ctx.get(callActionHandlerContextKey)?.("option-a");
+```
+
+| Key                           | Name                         | Signature                                 |
+| ----------------------------- | ---------------------------- | ----------------------------------------- |
+| `callDataHandlerContextKey`   | `player.handlers.callData`   | `(id: string, value: unknown) => unknown` |
+| `callActionHandlerContextKey` | `player.handlers.callAction` | `(id: string) => unknown`                 |
+
+Data and action handlers are kept in separate maps, so the same id can be used
+in each.
+
+- **Unknown ids throw.** Calling an id that isn't registered throws
+  `UnknownHandlerError` (exported, with the requested `id` on it).
+- **Ids are used as-is.** Nothing is namespaced, so keeping ids unique is the
+  caller's responsibility. If two assets register the same id, the later
+  registration wins and the earlier asset no longer holds it.
+- **Handlers are synchronous.** The return value is passed through unchanged,
+  and an error a handler throws propagates to the caller as it is.
+- **Malformed items are ignored.** An item without a string `id` and a function
+  `handler`, or a reserved field that isn't an array, is dropped and logged as
+  a warning.
+
+Handlers follow the asset they came from:
+
+- When an asset leaves the view, its handlers are removed. They are registered
+  again if it comes back.
+- Publishing an asset again replaces the handlers it registered before.
+- A new view clears every handler, as does the end of the flow. The call keys
+  stay in place for the next flow.
+
 ---
 
 ## Native consumers (JVM & iOS)
@@ -620,6 +711,14 @@ snapshot?.get(name: "player.state", as: PlayerStateContext.self)
 registered in the core JS bundle, its entries are plain objects and can be read
 by name like any other entry, e.g. `player.view.assets` or
 `player.asset.<id>`.
+
+The handler call keys (`player.handlers.callData` and
+`player.handlers.callAction`) hold plain functions, and are read by name too. On
+the JVM, `get<Invokable<Any?>>("player.handlers.callAction")` returns the
+function as an `Invokable`, which you call with `invoke("option-a")`. On iOS,
+the untyped `get(name:)` can't call it, since it decodes a function as an empty
+object. Read it with `get(name:as:)` and a `WrappedFunction` instead:
+`context.get(name: "player.handlers.callAction", as: WrappedFunction<Any>.self)?("option-a")`.
 
 ---
 
