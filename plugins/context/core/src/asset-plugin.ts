@@ -19,6 +19,7 @@ import type {
 } from "./asset-descriptor";
 import type { ContextPlugin } from "./plugin";
 import { HandlerRegistry } from "./handlers/HandlerRegistry";
+import type { ActionHandler, DataHandler } from "./handlers/types";
 import {
   callActionHandlerContextKey,
   callDataHandlerContextKey,
@@ -283,8 +284,8 @@ export class AssetContextPlugin implements PlayerPlugin {
       isDescribed: (asset) => this.getDescriptor(asset) !== undefined,
     };
 
-    const dataHandlers = new HandlerRegistry();
-    const actionHandlers = new HandlerRegistry();
+    const dataHandlers = new HandlerRegistry<DataHandler>();
+    const actionHandlers = new HandlerRegistry<ActionHandler>();
     const callDataHandler = (id: string, value: unknown) =>
       dataHandlers.require(id)(value);
     const callActionHandler = (id: string) => actionHandlers.require(id)();

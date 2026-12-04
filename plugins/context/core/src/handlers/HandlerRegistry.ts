@@ -1,19 +1,22 @@
-import type { Handler, HandlerEntry } from "./types";
+import type { ActionHandler, DataHandler } from "./types";
 import { UnknownHandlerError } from "./UnknownHandlerError";
 
-type Registration = { owner: string; handler: Handler };
+type Registration<H> = { owner: string; handler: H };
 
 /**
  * Holds handlers by id. Each id belongs to one owner at a time: registering
  * an id that another owner holds replaces it, and the previous owner no
  * longer holds that id.
  */
-export class HandlerRegistry {
-  private readonly byId = new Map<string, Registration>();
+export class HandlerRegistry<H extends DataHandler | ActionHandler> {
+  private readonly byId = new Map<string, Registration<H>>();
   private readonly idsByOwner = new Map<string, Set<string>>();
 
   /** Replace everything `owner` registered before with `entries`. */
-  register(owner: string, entries: ReadonlyArray<HandlerEntry>): void {
+  register(
+    owner: string,
+    entries: ReadonlyArray<{ id: string; handler: H }>,
+  ): void {
     this.release(owner);
 
     const ids = new Set<string>();
@@ -58,7 +61,7 @@ export class HandlerRegistry {
   }
 
   /** Get the handler for `id`, or throw `UnknownHandlerError`. */
-  require(id: string): Handler {
+  require(id: string): H {
     const registration = this.byId.get(id);
     if (!registration) {
       throw new UnknownHandlerError(id);

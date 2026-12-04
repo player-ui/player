@@ -1,17 +1,18 @@
 import { describe, test, expect } from "vitest";
 import { HandlerRegistry } from "../handlers/HandlerRegistry";
 import { UnknownHandlerError } from "../handlers/UnknownHandlerError";
+import type { ActionHandler } from "../handlers/types";
 
 describe("HandlerRegistry", () => {
   test("returns a registered handler by id", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const a = () => "a";
     registry.register("o", [{ id: "a", handler: a }]);
     expect(registry.require("a")).toBe(a);
   });
 
   test("throws UnknownHandlerError for an unknown id", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     expect(() => registry.require("x")).toThrow(UnknownHandlerError);
     expect(() => registry.require("x")).toThrow(
       expect.objectContaining({ id: "x" }),
@@ -19,7 +20,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("an owner can register several handlers", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const a = () => "a";
     const b = () => "b";
     registry.register("o", [
@@ -31,7 +32,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("registering again replaces the owner's earlier handlers", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const a = () => "a";
     const b = () => "b";
     const a2 = () => "a2";
@@ -45,14 +46,14 @@ describe("HandlerRegistry", () => {
   });
 
   test("release removes the owner's handlers", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     registry.register("o", [{ id: "a", handler: () => "a" }]);
     registry.release("o");
     expect(() => registry.require("a")).toThrow(UnknownHandlerError);
   });
 
   test("a later owner replaces an earlier one with the same id", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const first = () => "first";
     const second = () => "second";
     registry.register("A", [{ id: "x", handler: first }]);
@@ -61,7 +62,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("releasing the earlier owner leaves the later owner's handler", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const second = () => "second";
     registry.register("A", [{ id: "x", handler: () => "first" }]);
     registry.register("B", [{ id: "x", handler: second }]);
@@ -70,7 +71,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("re-registering the earlier owner does not remove ids taken over by a later owner", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const second = () => "second";
     const aY = () => "aY";
     registry.register("A", [{ id: "x", handler: () => "first" }]);
@@ -81,7 +82,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("an owner re-taking an id keeps it after the other owner releases", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const a2 = () => "a2";
     registry.register("A", [{ id: "x", handler: () => "a1" }]);
     registry.register("B", [{ id: "x", handler: () => "b" }]);
@@ -93,7 +94,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("clear removes every handler", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     registry.register("o", [{ id: "a", handler: () => "a" }]);
     registry.register("p", [{ id: "b", handler: () => "b" }]);
     registry.clear();
@@ -102,7 +103,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("releasing an unknown owner is a no-op", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const a = () => "a";
     registry.register("o", [{ id: "a", handler: a }]);
     expect(() => registry.release("nobody")).not.toThrow();
@@ -110,7 +111,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("a duplicate id within one register call resolves to the last entry", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     const last = () => "last";
     registry.register("o", [
       { id: "a", handler: () => "first" },
@@ -122,7 +123,7 @@ describe("HandlerRegistry", () => {
   });
 
   test("registering no entries clears the owner's earlier handlers", () => {
-    const registry = new HandlerRegistry();
+    const registry = new HandlerRegistry<ActionHandler>();
     registry.register("o", [{ id: "a", handler: () => "a" }]);
     registry.register("o", []);
     expect(() => registry.require("a")).toThrow(UnknownHandlerError);
