@@ -325,7 +325,7 @@ jobs:
             - auto_shipit
 
   build_and_deploy_docs_preview:
-    executor: benchmarks
+    executor: base
     steps:
       - attach_workspace:
           at: ~/player
