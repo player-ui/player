@@ -1,15 +1,16 @@
-import { test, expect, vitest } from "vitest";
+import { describe, test, expect, vitest } from "vitest";
 import { Player } from "@player-ui/player";
-import type { DataController } from "@player-ui/player";
+import type { DataController, PlayerPlugin } from "@player-ui/player";
 import { CommonTypesPlugin } from "@player-ui/common-types-plugin";
 import { ReferenceAssetsPlugin } from "@player-ui/reference-assets-plugin";
 import { ContextPlugin } from "../plugin";
-import { ContextPluginSymbol } from "../symbols";
+import { ContextPluginSymbol, StateContextPluginSymbol } from "../symbols";
 import {
   StateContextPlugin,
   dataContextKey,
   flowIdContextKey,
   flowStateContextKey,
+  getStateContextPlugin,
   playerStateContextKey,
   playerStatusContextKey,
   setDataActionKey,
@@ -415,4 +416,119 @@ test("clears live context when the player ends", async () => {
   expect(ctx.get(flowIdContextKey)).toBeUndefined();
   expect(ctx.get(playerStateContextKey)!.view).toBeUndefined();
   expect(ctx.get(playerStateContextKey)!.flow).toBeUndefined();
+});
+
+describe("getStateContextPlugin", () => {
+  test("is findable by its symbol", () => {
+    const state = new StateContextPlugin();
+    const player = new Player({ plugins: [state] });
+
+    expect(state.symbol).toBe(StateContextPluginSymbol);
+    expect(StateContextPlugin.Symbol).toBe(StateContextPluginSymbol);
+    expect(
+      player.findPlugin<StateContextPlugin>(StateContextPluginSymbol),
+    ).toBe(state);
+  });
+
+  test("returns the existing plugin when one is registered", () => {
+    const player = new Player();
+    const state = new StateContextPlugin();
+    player.registerPlugin(state);
+
+    expect(getStateContextPlugin(player)).toBe(state);
+  });
+
+  test("returns the plugin passed to the Player constructor", () => {
+    const ctx = new ContextPlugin();
+    const state = new StateContextPlugin();
+    const player = new Player({ plugins: [ctx, state] });
+
+    expect(getStateContextPlugin(player)).toBe(state);
+    expect(
+      player
+        .getPlugins()
+        .filter((plugin) => plugin instanceof StateContextPlugin),
+    ).toEqual([state]);
+  });
+
+  test("registers a new plugin when none is present", () => {
+    const ctx = new ContextPlugin();
+    const player = new Player({ plugins: [ctx] });
+    expect(ctx.has(playerStatusContextKey)).toBe(false);
+
+    const created = getStateContextPlugin(player);
+
+    expect(created).toBeInstanceOf(StateContextPlugin);
+    expect(
+      player.findPlugin<StateContextPlugin>(StateContextPluginSymbol),
+    ).toBe(created);
+    expect(ctx.get(playerStatusContextKey)).toBe("not-started");
+
+    player.start(minimalFlow as any);
+
+    expect(ctx.get(flowIdContextKey)).toBe("flow-state-test");
+    expect(ctx.get(playerStateContextKey)).toMatchObject({
+      status: "in-progress",
+      view: { id: "view-1" },
+    });
+  });
+
+  test("registers a ContextPlugin too when neither is present", () => {
+    const player = new Player();
+
+    getStateContextPlugin(player);
+
+    const ctx = player.findPlugin<ContextPlugin>(ContextPluginSymbol);
+    expect(ctx).toBeInstanceOf(ContextPlugin);
+    expect(ctx!.get(playerStatusContextKey)).toBe("not-started");
+  });
+
+  test("returns the same instance when called twice", () => {
+    const player = new Player();
+
+    const first = getStateContextPlugin(player);
+    const second = getStateContextPlugin(player);
+
+    expect(second).toBe(first);
+    expect(
+      player
+        .getPlugins()
+        .filter((plugin) => plugin instanceof StateContextPlugin),
+    ).toHaveLength(1);
+  });
+
+  test("a second StateContextPlugin defers to the registered one", () => {
+    const ctx = new ContextPlugin();
+    const player = new Player({ plugins: [ctx] });
+    const first = getStateContextPlugin(player);
+
+    const handler = vitest.fn();
+    ctx.subscribe(transitionActionKey, handler);
+    player.registerPlugin(new StateContextPlugin());
+    player.start(minimalFlow as any);
+
+    expect(getStateContextPlugin(player)).toBe(first);
+    // Only one instance binds the transition action for the running flow.
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  test("finds a plugin listed after the caller in the Player constructor", () => {
+    const state = new StateContextPlugin();
+    let found: StateContextPlugin | undefined;
+    const consumer: PlayerPlugin = {
+      name: "consumer",
+      apply: (player) => {
+        found = getStateContextPlugin(player);
+      },
+    };
+
+    const player = new Player({ plugins: [consumer, state] });
+
+    expect(found).toBe(state);
+    expect(
+      player
+        .getPlugins()
+        .filter((plugin) => plugin instanceof StateContextPlugin),
+    ).toEqual([state]);
+  });
 });
