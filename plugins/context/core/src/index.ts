@@ -6,3 +6,7 @@ export * from "./utils";
 export * from "./state-plugin";
 export * from "./asset-descriptor";
 export * from "./asset-plugin";
+export * from "./handlers/types";
+export * from "./handlers/keywords";
+export * from "./handlers/keys";
+export * from "./handlers/UnknownHandlerError";

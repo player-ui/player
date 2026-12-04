@@ -352,12 +352,14 @@ carries its value type. Registration is the same either way.
 
 ### Published keys
 
-| Key                                         | Value                                                      |
-| ------------------------------------------- | ---------------------------------------------------------- |
-| `assetContextKey(id)` — `player.asset.<id>` | One asset's entry: `{ id, type, ...fields }`               |
-| `viewAssetIdsContextKey`                    | Ids of every described asset in the current view           |
-| `viewAssetsContextKey`                      | Top-level entries; collated descendants are nested instead |
-| `viewAllAssetsContextKey`                   | Every entry, flat, including collated descendants          |
+| Key                                                          | Value                                                                        |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `assetContextKey(id)` — `player.asset.<id>`                  | One asset's entry: `{ id, type, ...fields }`                                 |
+| `viewAssetIdsContextKey`                                     | Ids of every described asset in the current view                             |
+| `viewAssetsContextKey`                                       | Top-level entries; collated descendants are nested instead                   |
+| `viewAllAssetsContextKey`                                    | Every entry, flat, including collated descendants                            |
+| `callDataHandlerContextKey` — `player.handlers.callData`     | Function `(id: string, value: unknown) => unknown` that calls a data handler |
+| `callActionHandlerContextKey` — `player.handlers.callAction` | Function `(id: string) => unknown` that calls an action handler              |
 
 View-level lists follow document order, so a parent comes before the assets
 nested in it.
@@ -591,6 +593,94 @@ example above, if `text` isn't registered, `collate` yields only
 `{ id, status }` for each row. Register a descriptor for the nested type, or
 read its value with `each` or `fields`.
 
+### Asset handlers
+
+A descriptor can also register **handlers**: functions a consumer calls by id
+instead of reaching into the asset. An asset registers them by publishing two
+reserved fields, `$dataHandlers` and `$actionHandlers` (exported as
+`DATA_HANDLERS_KEY` and `ACTION_HANDLERS_KEY`). Each is an array of
+`{ id, handler }`. The plugin lifts both off the entry, so they never appear in
+`player.asset.<id>` or the view lists.
+
+- A **data handler** takes one value: `(value) => unknown`.
+- An **action handler** takes no arguments: `() => unknown`.
+
+An input registers one handler. A checkbox group registers one per checkbox:
+
+```ts
+import type { Asset } from "@player-ui/player";
+import {
+  ACTION_HANDLERS_KEY,
+  DATA_HANDLERS_KEY,
+  defineAssetContext,
+} from "@player-ui/context-plugin";
+
+// Your own code, called when a consumer uses a handler.
+declare function setValue(assetId: string, value: unknown): void;
+declare function toggle(optionId: string): void;
+
+const inputContext = defineAssetContext({
+  fields: {
+    binding: "binding",
+    [DATA_HANDLERS_KEY]: (asset) => [
+      { id: asset.id, handler: (value: unknown) => setValue(asset.id, value) },
+    ],
+  },
+});
+
+type CheckboxGroupAsset = Asset<"checkbox-group"> & {
+  options: Array<{ id: string }>;
+};
+
+const checkboxGroupContext = defineAssetContext<CheckboxGroupAsset>({
+  fields: {
+    [ACTION_HANDLERS_KEY]: (asset) =>
+      asset.options.map((option) => ({
+        id: option.id,
+        handler: () => toggle(option.id),
+      })),
+  },
+});
+```
+
+Consumers call handlers through two published keys:
+
+```ts
+import {
+  callActionHandlerContextKey,
+  callDataHandlerContextKey,
+} from "@player-ui/context-plugin";
+
+ctx.get(callDataHandlerContextKey)?.("name-input", "Grace");
+ctx.get(callActionHandlerContextKey)?.("option-a");
+```
+
+The signatures are listed under [Published keys](#published-keys).
+
+Data and action handlers are kept in separate maps, so the same id can be used
+in each.
+
+- **Unknown ids throw.** Calling an id that isn't registered throws
+  `UnknownHandlerError` (exported, with the requested `id` on it).
+- **Ids are used as-is.** Nothing is namespaced, so keeping ids unique is the
+  caller's responsibility. If two assets register the same id, the later
+  registration wins and the earlier asset no longer holds it. This happens
+  silently: no error or warning is raised.
+- **Handlers are synchronous.** The return value is passed through unchanged,
+  and an error a handler throws propagates to the caller as it is.
+- **Malformed items are ignored.** An item without a string `id` and a function
+  `handler`, or a reserved field that isn't an array, is dropped and logged as
+  a warning.
+
+Handlers follow the asset they came from:
+
+- When an asset leaves the view, its handlers are removed. They are registered
+  again if it comes back.
+- Publishing an asset again replaces the handlers it registered before.
+- A new view clears every handler, and so does a transition to a state that
+  keeps no view (the same states that clear the view's entries). The end of the
+  flow clears them too. The call keys stay in place for the next flow.
+
 ---
 
 ## Native consumers (JVM & iOS)
@@ -648,6 +738,42 @@ snapshot?.get(name: "player.state", as: PlayerStateContext.self)
 registered in the core JS bundle, its entries are plain objects and can be read
 by name like any other entry, e.g. `player.view.assets` or
 `player.asset.<id>`.
+
+The handler call keys, `player.handlers.callData` (`(id, value)`) and
+`player.handlers.callAction` (`(id)`), hold plain functions and are read by name
+like any other entry. How a top-level function entry is read natively comes from
+reading the source (the JVM `ContextPlugin.get` and V8 value handling, and the
+iOS `get(name:as:)` decoding). The existing native tests only cover function
+members of an object, not a top-level function entry, so this path is not
+exercised by them.
+
+On the JVM, read the entry as `Invokable`
+(`com.intuit.playerui.core.bridge.Invokable`), not as a function type: a
+function-typed `T` may fail Kotlin's arity cast. `get<T>` returns `T?`, so call
+it with `?.invoke(...)`:
+
+```kotlin
+import com.intuit.playerui.core.bridge.Invokable
+
+val callData = player.contextPlugin?.get<Invokable<Any?>>("player.handlers.callData")
+val callAction = player.contextPlugin?.get<Invokable<Any?>>("player.handlers.callAction")
+
+callData?.invoke("name-input", "Grace")
+callAction?.invoke("option-a")
+```
+
+On iOS, the untyped `get(name:)` decodes a function to an empty object, so use
+the typed read with a `WrappedFunction`, which is in `PlayerUISwiftUI`:
+
+```swift
+import PlayerUISwiftUI
+
+let callData = context.get(name: "player.handlers.callData", as: WrappedFunction<Any>.self)
+let callAction = context.get(name: "player.handlers.callAction", as: WrappedFunction<Any>.self)
+
+callData?("name-input", "Grace")
+callAction?("option-a")
+```
 
 ---
 
