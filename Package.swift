@@ -3,20 +3,20 @@
 
 import PackageDescription
 
-typealias SwiftPlugin = (name: String, path: String, resources: Bool)
+typealias SwiftPlugin = (name: String, path: String, dependencies: [String], resources: Bool)
 typealias SwiftUIPlugin = (name: String, path: String, dependencies: [String], resources: Bool)
 
 /// Simple iOS plugins that just rely on PlayerUI and optionally JS resources
 let ios_plugins: [SwiftPlugin] = [
-    (name: "AsyncNodePlugin", path: "async-node", resources: true),
-    (name: "BaseBeaconPlugin", path: "beacon", resources: true),
-    (name: "CheckPathPlugin", path: "check-path", resources: true),
-    (name: "ContextPlugin", path: "context", resources: true),
-    (name: "ExpressionPlugin", path: "expression", resources: true),
-    (name: "ExternalStatePlugin", path: "external-state", resources: true),
-    (name: "PubSubPlugin", path: "pubsub", resources: true),
-    (name: "TypesProviderPlugin", path: "types-provider", resources: true),
-    (name: "PrintLoggerPlugin", path: "console-logger", resources: false),
+    (name: "AsyncNodePlugin", path: "async-node", dependencies: [], resources: true),
+    (name: "BaseBeaconPlugin", path: "beacon", dependencies: [], resources: true),
+    (name: "CheckPathPlugin", path: "check-path", dependencies: [], resources: true),
+    (name: "ContextPlugin", path: "context", dependencies: ["SwiftUI"], resources: true),
+    (name: "ExpressionPlugin", path: "expression", dependencies: [], resources: true),
+    (name: "ExternalStatePlugin", path: "external-state", dependencies: [], resources: true),
+    (name: "PubSubPlugin", path: "pubsub", dependencies: [], resources: true),
+    (name: "TypesProviderPlugin", path: "types-provider", dependencies: [], resources: true),
+    (name: "PrintLoggerPlugin", path: "console-logger", dependencies: [], resources: false),
 ]
 
 /// SwiftUI Plugins
@@ -178,7 +178,7 @@ extension Target {
             name: "PlayerUI\(plugin.name)",
             dependencies: [
                 .target(name: "PlayerUI"),
-            ],
+            ] + plugin.dependencies.map { Dependency.target(name: "PlayerUI\($0)") },
             path: "plugins/\(plugin.path)/ios",
             resources: resources
         )
