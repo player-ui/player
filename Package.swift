@@ -6,7 +6,7 @@ import PackageDescription
 typealias SwiftPlugin = (name: String, path: String, dependencies: [String], resources: Bool)
 typealias SwiftUIPlugin = (name: String, path: String, dependencies: [String], resources: Bool)
 
-/// Simple iOS plugins that just rely on PlayerUI and optionally JS resources
+/// Simple iOS plugins that rely on PlayerUI, plus optional dependencies and JS resources
 let ios_plugins: [SwiftPlugin] = [
     (name: "AsyncNodePlugin", path: "async-node", dependencies: [], resources: true),
     (name: "BaseBeaconPlugin", path: "beacon", dependencies: [], resources: true),
