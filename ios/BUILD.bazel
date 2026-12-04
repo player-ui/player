@@ -31,7 +31,7 @@ xcodeproj(
 
         "//plugins/console-logger/ios:PlayerUIPrintLoggerPluginTests",
 
-        "//plugins/context/ios:PlayerUIContextPluginTests",
+        "//plugins/context/swiftui:PlayerUIContextPluginTests",
 
         "//plugins/expression/ios:PlayerUIExpressionPluginTests",
 
