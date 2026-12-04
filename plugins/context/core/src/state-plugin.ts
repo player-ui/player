@@ -1,5 +1,6 @@
 import type { Player, PlayerPlugin } from "@player-ui/player";
 import { defineContextKey } from "./key";
+import { StateContextPluginSymbol } from "./symbols";
 import { getContextPlugin, STATES_KEEPING_VIEW } from "./utils";
 import type { ContextKey } from "./types";
 
@@ -146,7 +147,19 @@ export const playerStateContextKey: ContextKey<PlayerStateContext> =
 export class StateContextPlugin implements PlayerPlugin {
   name = "state-context";
 
+  static Symbol: symbol = StateContextPluginSymbol;
+  public readonly symbol: symbol = StateContextPlugin.Symbol;
+
   apply(player: Player) {
+    // Another instance already mirrors state into the store; doing it again
+    // would only duplicate every write.
+    const existing = player.findPlugin<StateContextPlugin>(
+      StateContextPluginSymbol,
+    );
+    if (existing !== undefined && existing !== this) {
+      return;
+    }
+
     const ctx = getContextPlugin(player);
 
     // The validation controller for the running flow, captured so data/view
@@ -317,4 +330,22 @@ export class StateContextPlugin implements PlayerPlugin {
       publish();
     });
   }
+}
+
+/**
+ * Returns the existing StateContextPlugin or creates and registers a new one.
+ * Plugins that read its entries can call this instead of requiring the host to
+ * register it.
+ */
+export function getStateContextPlugin(player: Player): StateContextPlugin {
+  const existing = player.findPlugin<StateContextPlugin>(
+    StateContextPluginSymbol,
+  );
+  const plugin = existing ?? new StateContextPlugin();
+
+  if (!existing) {
+    player.registerPlugin(plugin);
+  }
+
+  return plugin;
 }

@@ -177,6 +177,34 @@ state.flow?.transition?.("Next");
 > tracking bindings, validation is empty and `canTransition` is `true`. The
 > mirror is a passive, side-effect-free read — it never triggers validation.
 
+### Requiring it from another plugin
+
+A plugin that reads the entries above can call `getStateContextPlugin` from its
+`apply` instead of requiring the host to register `StateContextPlugin`. It
+returns the registered instance, or creates and registers one if there isn't
+one yet. If several `StateContextPlugin` instances are registered, only the
+first one mirrors state.
+
+```ts
+import type { Player, PlayerPlugin } from "@player-ui/player";
+import {
+  getContextPlugin,
+  getStateContextPlugin,
+  playerStateContextKey,
+} from "@player-ui/context-plugin";
+
+class MyPlugin implements PlayerPlugin {
+  name = "my-plugin";
+
+  apply(player: Player) {
+    getStateContextPlugin(player);
+    getContextPlugin(player).subscribe(playerStateContextKey, (state) => {
+      /* ... */
+    });
+  }
+}
+```
+
 ---
 
 ## `AssetContextPlugin` (core)
