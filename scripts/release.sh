@@ -45,9 +45,26 @@ bazel build --config=release //:PlayerUI_SPM
 
 # NPM Publish
 echo "Publishing NPM Packages with release type: ${NPM_TAG} on branch: ${CURRENT_BRANCH}"
+# A version that is already on the registry is not an error. Without this, a rerun after a
+# partial release fails here and auto never gets to tag the release or publish iOS.
+NPM_FAILED=0
 for pkg in $PKG_NPM_LABELS ; do
-  bazel run --config=release -- ${pkg}.npm-publish --access public --tag ${NPM_TAG}
+  status=0
+  out=$(bazel run --config=release -- ${pkg}.npm-publish --access public --tag ${NPM_TAG} 2>&1) || status=$?
+  echo "$out"
+  if [ "$status" -ne 0 ]; then
+    if echo "$out" | grep -q -E 'previously published versions|cannot publish over'; then
+      echo "Skipping ${pkg}: this version is already published."
+    else
+      NPM_FAILED=1
+    fi
+  fi
 done
+
+if [ "$NPM_FAILED" -ne 0 ]; then
+  echo "NPM publish failed for at least one package." >&2
+  exit 1
+fi
 
 # TEMPORARILY DISABLED: see the note on Maven Central Prepublish above.
 # Android/JVM Publish
