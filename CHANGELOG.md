@@ -1,3 +1,63 @@
+# 1.5.0 (Tue Dec 08 2026)
+
+### Release Notes
+
+#### Fix/context plugin spm swiftui dep ([#983](https://github.com/player-ui/player/pull/983))
+
+The `PlayerUIContextPlugin` Swift package target now declares its `PlayerUISwiftUI` dependency, which fixes "no such module 'PlayerUISwiftUI'" build failures.
+
+#### Add getStateContextPlugin helper to the context plugin ([#982](https://github.com/player-ui/player/pull/982))
+
+`@player-ui/context-plugin` adds `getStateContextPlugin(player)`, which returns the registered `StateContextPlugin` or creates and registers one. `StateContextPlugin` also gets a symbol (`StateContextPluginSymbol`), and a second instance on the same player now defers to the first.
+
+#### Clear Context on External State and on Teardown ([#980](https://github.com/player-ui/player/pull/980))
+
+Clear context on `External` state and on teardown
+
+#### feat(streaming-data): load large collections in batches outside the data model ([#968](https://github.com/player-ui/player/pull/968))
+
+New `@player-ui/streaming-data-plugin-core` loads large collections in batches outside the data model and saves changes to them through `commit-records` `EXTERNAL` states. See the Streaming Data plugin docs.
+
+---
+
+#### 🚀 Enhancement
+
+- feat(streaming-data): load large collections in batches outside the data model [#968](https://github.com/player-ui/player/pull/968) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### 🐛 Bug Fix
+
+- Release main [#989](https://github.com/player-ui/player/pull/989) ([@intuit-svc](https://github.com/intuit-svc))
+- Skip already-published packages in release script [#988](https://github.com/player-ui/player/pull/988) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Release main [#987](https://github.com/player-ui/player/pull/987) ([@intuit-svc](https://github.com/intuit-svc))
+- Temporarily skip Maven releases [#986](https://github.com/player-ui/player/pull/986) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Release main [#985](https://github.com/player-ui/player/pull/985) ([@intuit-svc](https://github.com/intuit-svc))
+- Release main [#984](https://github.com/player-ui/player/pull/984) ([@intuit-svc](https://github.com/intuit-svc))
+- Fix/context plugin spm swiftui dep [#983](https://github.com/player-ui/player/pull/983) ([@KetanReddy](https://github.com/KetanReddy))
+- feat(context): let assets publish data and action handlers [#981](https://github.com/player-ui/player/pull/981) ([@tmarmer](https://github.com/tmarmer))
+- Add getStateContextPlugin helper to the context plugin [#982](https://github.com/player-ui/player/pull/982) ([@KetanReddy](https://github.com/KetanReddy))
+- Clear Context on External State and on Teardown [#980](https://github.com/player-ui/player/pull/980) ([@KetanReddy](https://github.com/KetanReddy))
+- Fix broken README images after docs move to Astro [#979](https://github.com/player-ui/player/pull/979) ([@KVSRoyal](https://github.com/KVSRoyal))
+- tear down plugins on unload to fix crash in BaseBeaconPlugin.beacon [#977](https://github.com/player-ui/player/pull/977) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Move all contributing docs to docs site [#972](https://github.com/player-ui/player/pull/972) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Update README.md [#975](https://github.com/player-ui/player/pull/975) ([@KetanReddy](https://github.com/KetanReddy))
+- Put back all-contributors plugin, retroactively update contributors [#973](https://github.com/player-ui/player/pull/973) ([@KVSRoyal](https://github.com/KVSRoyal))
+- fix(core): rebuild data stages after the dataController hook [#967](https://github.com/player-ui/player/pull/967) ([@shahabdsh](https://github.com/shahabdsh))
+- Merge branch 'fix/binding-tracker-resolved-node-map' into fix/late-resolve-data-stages [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- docs(core): say that a late data stage rebuilds the pipeline [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): release replaced nodes in the validation binding tracker [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): run data stages tapped after the pipeline is built [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### Authors: 6
+
+- [@intuit-svc](https://github.com/intuit-svc)
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+- Shahab Deljoo ([@shahabdsh](https://github.com/shahabdsh))
+- Thomas Marmer ([@tmarmer](https://github.com/tmarmer))
+
+---
+
 # 1.5.0-next.1 (Tue Dec 01 2026)
 
 ### Release Notes
