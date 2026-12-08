@@ -28,20 +28,17 @@ bazel build --config=release $PKG_NPM_LABELS
 # before we release for all platforms
 bazel build --config=release //:PlayerUI_SPM
 
-# TEMPORARILY DISABLED: Maven Central releases are paused while we are over the
-# free tier release limit. Re-enable this block and the Android/JVM Publish
-# step below together.
 # Maven Central Prepublish
-# MVN_RELEASE_TYPE=snapshot
-# if [ "$RELEASE_TYPE" == "next" ] && [ "$CURRENT_BRANCH" == "main" ]; then
-#   MVN_RELEASE_TYPE=release
-# elif [ "$RELEASE_TYPE" == "release" ] && [ "$CURRENT_BRANCH" == "main" ]; then
-#   MVN_RELEASE_TYPE=release
-# elif [ "$CURRENT_BRANCH" == "version-2" ]; then
-#   MVN_RELEASE_TYPE=release
-# fi
-#
-# bazel build --config=release @rules_player//distribution:staged-maven-deploy
+MVN_RELEASE_TYPE=snapshot
+if [ "$RELEASE_TYPE" == "next" ] && [ "$CURRENT_BRANCH" == "main" ]; then
+  MVN_RELEASE_TYPE=release
+elif [ "$RELEASE_TYPE" == "release" ] && [ "$CURRENT_BRANCH" == "main" ]; then
+  MVN_RELEASE_TYPE=release
+elif [ "$CURRENT_BRANCH" == "version-2" ]; then
+  MVN_RELEASE_TYPE=release
+fi
+
+bazel build --config=release @rules_player//distribution:staged-maven-deploy
 
 # NPM Publish
 echo "Publishing NPM Packages with release type: ${NPM_TAG} on branch: ${CURRENT_BRANCH}"
@@ -66,7 +63,8 @@ if [ "$NPM_FAILED" -ne 0 ]; then
   exit 1
 fi
 
-# TEMPORARILY DISABLED: see the note on Maven Central Prepublish above.
 # Android/JVM Publish
-# echo "Publishing Maven Packages with release type: ${MVN_RELEASE_TYPE} on branch: ${CURRENT_BRANCH}"
-# bazel run --config=release @rules_player//distribution:staged-maven-deploy -- "$MVN_RELEASE_TYPE" --package-group=com.intuit.playerui --client-timeout=600 --connect-timeout=600
+echo "Publishing Maven Packages with release type: ${MVN_RELEASE_TYPE} on branch: ${CURRENT_BRANCH}"
+bazel run --config=release @rules_player//distribution:staged-maven-deploy -- "$MVN_RELEASE_TYPE" --package-group=com.intuit.playerui --client-timeout=600 --connect-timeout=600
+
+
