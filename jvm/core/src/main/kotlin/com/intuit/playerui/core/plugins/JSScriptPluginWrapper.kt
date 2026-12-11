@@ -15,7 +15,7 @@ public abstract class JSScriptPluginWrapper(
     public val name: String,
     protected val script: String,
     private val sourcePath: String? = null,
-    private val preCompiledScript: ByteArray? = null,
+    protected val preCompiledScript: ByteArray? = null,
 ) : JSPluginWrapper {
     public constructor(name: String, sourcePath: String, classLoader: ClassLoader = JSScriptPluginWrapper::class.java.classLoader) :
         this(
@@ -46,8 +46,7 @@ public abstract class JSScriptPluginWrapper(
          * Maps a native bundle source path to its sibling Hermes bytecode resource,
          * e.g. `plugins/x/core/dist/XPlugin.native.js` -> `plugins/x/core/XPlugin.native.js.hbc`.
          */
-        private fun hbcPathFor(sourcePath: String): String =
-            "${sourcePath.substringBeforeLast("/dist/")}/${sourcePath.substringAfterLast("/")}.hbc"
+        private fun hbcPathFor(sourcePath: String): String = "${sourcePath.replace("/dist/", "/")}.hbc"
 
         /** Convenience helper to expose constructor as an anonymous builder */
         public fun from(

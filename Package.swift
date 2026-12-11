@@ -21,6 +21,7 @@ let ios_plugins: [SwiftPlugin] = [
 /// SwiftUI Plugins
 let swiftui_plugins: [SwiftUIPlugin] = [
     (name: "BeaconPlugin", path: "beacon", dependencies: ["BaseBeaconPlugin"], resources: false),
+    (name: "ContextPlugin", path: "context", dependencies: [], resources: true),
     (name: "MetricsPlugin", path: "metrics", dependencies: [], resources: true),
     (
         name: "SwiftUICheckPathPlugin",

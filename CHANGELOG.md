@@ -1,3 +1,392 @@
+# 1.5.0 (Tue Dec 08 2026)
+
+### Release Notes
+
+#### Fix/context plugin spm swiftui dep ([#983](https://github.com/player-ui/player/pull/983))
+
+The `PlayerUIContextPlugin` Swift package target now declares its `PlayerUISwiftUI` dependency, which fixes "no such module 'PlayerUISwiftUI'" build failures.
+
+#### Add getStateContextPlugin helper to the context plugin ([#982](https://github.com/player-ui/player/pull/982))
+
+`@player-ui/context-plugin` adds `getStateContextPlugin(player)`, which returns the registered `StateContextPlugin` or creates and registers one. `StateContextPlugin` also gets a symbol (`StateContextPluginSymbol`), and a second instance on the same player now defers to the first.
+
+#### Clear Context on External State and on Teardown ([#980](https://github.com/player-ui/player/pull/980))
+
+Clear context on `External` state and on teardown
+
+#### feat(streaming-data): load large collections in batches outside the data model ([#968](https://github.com/player-ui/player/pull/968))
+
+New `@player-ui/streaming-data-plugin-core` loads large collections in batches outside the data model and saves changes to them through `commit-records` `EXTERNAL` states. See the Streaming Data plugin docs.
+
+---
+
+#### 🚀 Enhancement
+
+- feat(streaming-data): load large collections in batches outside the data model [#968](https://github.com/player-ui/player/pull/968) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### 🐛 Bug Fix
+
+- Release main [#989](https://github.com/player-ui/player/pull/989) ([@intuit-svc](https://github.com/intuit-svc))
+- Skip already-published packages in release script [#988](https://github.com/player-ui/player/pull/988) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Release main [#987](https://github.com/player-ui/player/pull/987) ([@intuit-svc](https://github.com/intuit-svc))
+- Temporarily skip Maven releases [#986](https://github.com/player-ui/player/pull/986) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Release main [#985](https://github.com/player-ui/player/pull/985) ([@intuit-svc](https://github.com/intuit-svc))
+- Release main [#984](https://github.com/player-ui/player/pull/984) ([@intuit-svc](https://github.com/intuit-svc))
+- Fix/context plugin spm swiftui dep [#983](https://github.com/player-ui/player/pull/983) ([@KetanReddy](https://github.com/KetanReddy))
+- feat(context): let assets publish data and action handlers [#981](https://github.com/player-ui/player/pull/981) ([@tmarmer](https://github.com/tmarmer))
+- Add getStateContextPlugin helper to the context plugin [#982](https://github.com/player-ui/player/pull/982) ([@KetanReddy](https://github.com/KetanReddy))
+- Clear Context on External State and on Teardown [#980](https://github.com/player-ui/player/pull/980) ([@KetanReddy](https://github.com/KetanReddy))
+- Fix broken README images after docs move to Astro [#979](https://github.com/player-ui/player/pull/979) ([@KVSRoyal](https://github.com/KVSRoyal))
+- tear down plugins on unload to fix crash in BaseBeaconPlugin.beacon [#977](https://github.com/player-ui/player/pull/977) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Move all contributing docs to docs site [#972](https://github.com/player-ui/player/pull/972) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Update README.md [#975](https://github.com/player-ui/player/pull/975) ([@KetanReddy](https://github.com/KetanReddy))
+- Put back all-contributors plugin, retroactively update contributors [#973](https://github.com/player-ui/player/pull/973) ([@KVSRoyal](https://github.com/KVSRoyal))
+- fix(core): rebuild data stages after the dataController hook [#967](https://github.com/player-ui/player/pull/967) ([@shahabdsh](https://github.com/shahabdsh))
+- Merge branch 'fix/binding-tracker-resolved-node-map' into fix/late-resolve-data-stages [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- docs(core): say that a late data stage rebuilds the pipeline [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): release replaced nodes in the validation binding tracker [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): run data stages tapped after the pipeline is built [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### Authors: 6
+
+- [@intuit-svc](https://github.com/intuit-svc)
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+- Shahab Deljoo ([@shahabdsh](https://github.com/shahabdsh))
+- Thomas Marmer ([@tmarmer](https://github.com/tmarmer))
+
+---
+
+# 1.5.0-next.1 (Tue Dec 01 2026)
+
+### Release Notes
+
+#### Clear Context on External State and on Teardown ([#980](https://github.com/player-ui/player/pull/980))
+
+Clear context on `External` state and on teardown
+
+---
+
+#### 🐛 Bug Fix
+
+- Clear Context on External State and on Teardown [#980](https://github.com/player-ui/player/pull/980) ([@KetanReddy](https://github.com/KetanReddy))
+- Fix broken README images after docs move to Astro [#979](https://github.com/player-ui/player/pull/979) ([@KVSRoyal](https://github.com/KVSRoyal))
+- tear down plugins on unload to fix crash in BaseBeaconPlugin.beacon [#977](https://github.com/player-ui/player/pull/977) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Move all contributing docs to docs site [#972](https://github.com/player-ui/player/pull/972) ([@KVSRoyal](https://github.com/KVSRoyal))
+
+#### Authors: 3
+
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+
+---
+
+# 1.5.0-next.0 (Tue Nov 17 2026)
+
+### Release Notes
+
+#### feat(streaming-data): load large collections in batches outside the data model ([#968](https://github.com/player-ui/player/pull/968))
+
+New `@player-ui/streaming-data-plugin-core` loads large collections in batches outside the data model and saves changes to them through `commit-records` `EXTERNAL` states. See the Streaming Data plugin docs.
+
+---
+
+#### 🚀 Enhancement
+
+- feat(streaming-data): load large collections in batches outside the data model [#968](https://github.com/player-ui/player/pull/968) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### 🐛 Bug Fix
+
+- Update README.md [#975](https://github.com/player-ui/player/pull/975) ([@KetanReddy](https://github.com/KetanReddy))
+- Put back all-contributors plugin, retroactively update contributors [#973](https://github.com/player-ui/player/pull/973) ([@KVSRoyal](https://github.com/KVSRoyal))
+- fix(core): rebuild data stages after the dataController hook [#967](https://github.com/player-ui/player/pull/967) ([@shahabdsh](https://github.com/shahabdsh))
+- Merge branch 'fix/binding-tracker-resolved-node-map' into fix/late-resolve-data-stages [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- docs(core): say that a late data stage rebuilds the pipeline [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): release replaced nodes in the validation binding tracker [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+- fix(core): run data stages tapped after the pipeline is built [#966](https://github.com/player-ui/player/pull/966) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### Authors: 3
+
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+- Shahab Deljoo ([@shahabdsh](https://github.com/shahabdsh))
+
+---
+
+# 1.4.0 (Mon Nov 16 2026)
+
+### Release Notes
+
+#### Context Plugin Enhancements ([#961](https://github.com/player-ui/player/pull/961))
+
+Adds the ability/pattern for assets to automatically register the context they provide as part of their definition
+
+---
+
+#### 🚀 Enhancement
+
+- Context Plugin Enhancements [#961](https://github.com/player-ui/player/pull/961) ([@KetanReddy](https://github.com/KetanReddy))
+
+#### 🐛 Bug Fix
+
+- Release main [#971](https://github.com/player-ui/player/pull/971) ([@intuit-svc](https://github.com/intuit-svc))
+- Release main [#970](https://github.com/player-ui/player/pull/970) ([@intuit-svc](https://github.com/intuit-svc))
+- Converting JSON to DSL for: Beacon, External Action, and PubSub [#962](https://github.com/player-ui/player/pull/962) ([@maxXu0713](https://github.com/maxXu0713))
+
+#### Authors: 3
+
+- [@intuit-svc](https://github.com/intuit-svc)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- xumax3 ([@maxXu0713](https://github.com/maxXu0713))
+
+---
+
+# 1.4.0-next.0 (Mon Nov 16 2026)
+
+### Release Notes
+
+#### Context Plugin Enhancements ([#961](https://github.com/player-ui/player/pull/961))
+
+Adds the ability/pattern for assets to automatically register the context they provide as part of their definition
+
+---
+
+#### 🚀 Enhancement
+
+- Context Plugin Enhancements [#961](https://github.com/player-ui/player/pull/961) ([@KetanReddy](https://github.com/KetanReddy))
+
+#### Authors: 1
+
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+
+---
+
+# 1.3.1-next.0 (Thu Nov 12 2026)
+
+#### 🐛 Bug Fix
+
+- Converting JSON to DSL for: Beacon, External Action, and PubSub [#962](https://github.com/player-ui/player/pull/962) ([@maxXu0713](https://github.com/maxXu0713))
+
+#### Authors: 1
+
+- xumax3 ([@maxXu0713](https://github.com/maxXu0713))
+
+---
+
+# 1.3.0 (Tue Oct 20 2026)
+
+### Release Notes
+
+#### Add Devtools to Storybook ([#959](https://github.com/player-ui/player/pull/959))
+
+Adds devtools to Storybook Plugin to enable devtools debugging on all stories out of the box.
+
+---
+
+#### 🚀 Enhancement
+
+- Add Devtools to Storybook [#959](https://github.com/player-ui/player/pull/959) ([@KetanReddy](https://github.com/KetanReddy))
+- K2 upgrade [#951](https://github.com/player-ui/player/pull/951) ([@brocollie08](https://github.com/brocollie08))
+
+#### 🐛 Bug Fix
+
+- Release main [#960](https://github.com/player-ui/player/pull/960) ([@intuit-svc](https://github.com/intuit-svc))
+- version-2 Config Changes [#956](https://github.com/player-ui/player/pull/956) ([@brocollie08](https://github.com/brocollie08))
+- Feature/markdown non string value [#953](https://github.com/player-ui/player/pull/953) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+
+#### Authors: 4
+
+- [@brocollie08](https://github.com/brocollie08)
+- [@intuit-svc](https://github.com/intuit-svc)
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+
+---
+
+# 1.3.0-next.0 (Tue Oct 20 2026)
+
+### Release Notes
+
+#### Add Devtools to Storybook ([#959](https://github.com/player-ui/player/pull/959))
+
+Adds devtools to Storybook Plugin to enable devtools debugging on all stories out of the box.
+
+---
+
+#### 🚀 Enhancement
+
+- Add Devtools to Storybook [#959](https://github.com/player-ui/player/pull/959) ([@KetanReddy](https://github.com/KetanReddy))
+- K2 upgrade [#951](https://github.com/player-ui/player/pull/951) ([@brocollie08](https://github.com/brocollie08))
+
+#### 🐛 Bug Fix
+
+- version-2 Config Changes [#956](https://github.com/player-ui/player/pull/956) ([@brocollie08](https://github.com/brocollie08))
+
+#### Authors: 2
+
+- [@brocollie08](https://github.com/brocollie08)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+
+---
+
+# 1.2.1-next.0 (Mon Sep 21 2026)
+
+#### 🐛 Bug Fix
+
+- Feature/markdown non string value [#953](https://github.com/player-ui/player/pull/953) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+
+#### Authors: 1
+
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+
+---
+
+# 1.2.0 (Wed Sep 09 2026)
+
+### Release Notes
+
+#### Add ContextPlugin: shared Player state for external consumers ([#891](https://github.com/player-ui/player/pull/891))
+
+Adds the `ContextPlugin` family for sharing Player state with external consumers.
+
+- **`@player-ui/context-plugin`** (new) — per-flow context store with symbol-keyed entries, derived transforms, subscriptions, and frozen per-flow history snapshots. `StateContextPlugin` publishes an aggregated `player.state` entry exposing flow/data/validation state plus callable `flow.transition` and `data.set` actions.
+- **JVM / iOS** — `ContextPlugin` and `StateContextPlugin` wrappers with typed reads: `get<T>(name)` (JVM) and `get(name:as:)` (iOS) deserialize entries, including function-valued members, into typed objects. Typed `list()`, `history()`, and snapshot reads included.
+- **Subscriptions on derived values fire on transitive source updates** — updating a root value notifies subscribers of every transform downstream of it, at any depth.
+- [JVM]: **`NodeSerializableFunction`** is now `public` and resolves its backing node and serializer lazily, so delegates can be declared on plugin wrappers whose node is assigned during `apply`. Existing eager call sites are unaffected.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+#### XLR Docs ([#924](https://github.com/player-ui/player/pull/924))
+
+Enhance XLR docs to document architecture and usage
+
+#### first pass at core player docs ([#920](https://github.com/player-ui/player/pull/920))
+
+Added docs for core player systems
+
+---
+
+#### 🚀 Enhancement
+
+- Revert Android Asset Breaking Changes [#934](https://github.com/player-ui/player/pull/934) ([@brocollie08](https://github.com/brocollie08))
+- Add ContextPlugin: shared Player state for external consumers [#891](https://github.com/player-ui/player/pull/891) ([@sugarmanz](https://github.com/sugarmanz))
+
+#### 🐛 Bug Fix
+
+- Release main [#949](https://github.com/player-ui/player/pull/949) ([@intuit-svc](https://github.com/intuit-svc))
+- Swiftuiplayer refactor [#947](https://github.com/player-ui/player/pull/947) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Isolate setTimeout bridge key as a shared constant [#948](https://github.com/player-ui/player/pull/948) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+- Consolidates repeated string literal hook names into extensio [#946](https://github.com/player-ui/player/pull/946) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+- Consolidate duplicated pluginName string literals into shared constants [#944](https://github.com/player-ui/player/pull/944) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+- Re-run flaky tests up to 3 times on CI (iOS only) [#940](https://github.com/player-ui/player/pull/940) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Extract JS bridging keys into CoreJSKeys enum [#941](https://github.com/player-ui/player/pull/941) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+- HBC change file path lookup [#918](https://github.com/player-ui/player/pull/918) ([@brocollie08](https://github.com/brocollie08))
+- Code quality fixes for swift UI player [#933](https://github.com/player-ui/player/pull/933) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Set trackUpdateTime in Android MetricPlugin [#928](https://github.com/player-ui/player/pull/928) ([@cehan-Chloe](https://github.com/cehan-Chloe))
+- XLR Docs [#924](https://github.com/player-ui/player/pull/924) ([@KetanReddy](https://github.com/KetanReddy))
+- iOS uses the same shared mocks as other platforms [#929](https://github.com/player-ui/player/pull/929) ([@KVSRoyal](https://github.com/KVSRoyal))
+- Use Normal Executor For Docs Build As They Are Timing Out Frequently [#931](https://github.com/player-ui/player/pull/931) ([@KetanReddy](https://github.com/KetanReddy))
+- first pass at core player docs [#920](https://github.com/player-ui/player/pull/920) ([@KetanReddy](https://github.com/KetanReddy))
+
+#### Authors: 8
+
+- [@brocollie08](https://github.com/brocollie08)
+- [@intuit-svc](https://github.com/intuit-svc)
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Angela Villadiego ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+- Chloe ([@cehan-Chloe](https://github.com/cehan-Chloe))
+- Jeremiah Zucker ([@sugarmanz](https://github.com/sugarmanz))
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Koriann South ([@KVSRoyal](https://github.com/KVSRoyal))
+
+---
+
+# 1.2.0-next.8 (Wed Sep 09 2026)
+
+#### 🚀 Enhancement
+
+- Revert Android Asset Breaking Changes [#934](https://github.com/player-ui/player/pull/934) ([@brocollie08](https://github.com/brocollie08))
+
+#### Authors: 1
+
+- [@brocollie08](https://github.com/brocollie08)
+
+---
+
+# 1.2.0-next.7 (Thu Sep 03 2026)
+
+#### 🐛 Bug Fix
+
+- Swiftuiplayer refactor [#947](https://github.com/player-ui/player/pull/947) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+
+#### Authors: 1
+
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+
+---
+
+# 1.2.0-next.6 (Thu Sep 03 2026)
+
+#### 🐛 Bug Fix
+
+- Isolate setTimeout bridge key as a shared constant [#948](https://github.com/player-ui/player/pull/948) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+#### Authors: 1
+
+- Angela Villadiego ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+---
+
+# 1.2.0-next.5 (Tue Sep 01 2026)
+
+#### 🐛 Bug Fix
+
+- Consolidates repeated string literal hook names into extensio [#946](https://github.com/player-ui/player/pull/946) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+#### Authors: 1
+
+- Angela Villadiego ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+---
+
+# 1.2.0-next.4 (Mon Aug 31 2026)
+
+#### 🐛 Bug Fix
+
+- Consolidate duplicated pluginName string literals into shared constants [#944](https://github.com/player-ui/player/pull/944) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+#### Authors: 1
+
+- Angela Villadiego ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+---
+
+# 1.2.0-next.3 (Wed Aug 26 2026)
+
+#### 🐛 Bug Fix
+
+- Re-run flaky tests up to 3 times on CI (iOS only) [#940](https://github.com/player-ui/player/pull/940) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+
+#### Authors: 1
+
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+
+---
+
+# 1.2.0-next.2 (Wed Aug 26 2026)
+
+#### 🐛 Bug Fix
+
+- Extract JS bridging keys into CoreJSKeys enum [#941](https://github.com/player-ui/player/pull/941) ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+#### Authors: 1
+
+- Angela Villadiego ([@AngelaVilladiego](https://github.com/AngelaVilladiego))
+
+---
+
 # 1.1.1-next.0 (Thu Aug 13 2026)
 
 ### Release Notes

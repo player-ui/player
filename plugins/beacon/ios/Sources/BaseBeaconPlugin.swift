@@ -46,8 +46,24 @@ public struct DefaultBeacon: Codable, Hashable {
 /// A Base implementation wrapping @player-ui/beacon-plugin
 /// Used as a base for framework specific integrations
 open class BaseBeaconPlugin<BeaconStruct: Decodable>: JSBasePlugin {
+    /// The name used to identify this plugin to Player's JS runtime, shared by both
+    /// `BaseBeaconPlugin` (ios) and `BeaconPlugin` (swiftui)
+    public static var beaconPluginName: String {
+        "BeaconPlugin.BeaconPlugin"
+    }
+
+    /// The bundled JS file name for this plugin, shared by both
+    /// `BaseBeaconPlugin` (ios) and `BeaconPlugin` (swiftui)
+    public static var beaconFileName: String {
+        "BeaconPlugin.native"
+    }
+
     public var hooks: BeaconPluginHooks?
-    /// The callback to call when a beacon is fired from the plugin
+    /// The callback to call when a beacon is fired from the plugin.
+    ///
+    /// Deliberately survives `teardown()` so the plugin keeps beaconing when it is
+    /// re-applied to a new flow. It therefore lives as long as the plugin: avoid
+    /// capturing heavy objects in it, or nil it yourself when the host is done.
     public var callback: ((BeaconStruct) -> Void)?
 
     /// BeaconPluginPlugin's to use for this BeaconPlugin
@@ -58,7 +74,10 @@ open class BaseBeaconPlugin<BeaconStruct: Decodable>: JSBasePlugin {
     /// - context: The context to load the plugin into
     /// - onBeacon: A callback to receive beacon events
     public convenience init(plugins: [JSBasePlugin] = [], onBeacon: ((BeaconStruct) -> Void)?) {
-        self.init(fileName: "BeaconPlugin.native", pluginName: "BeaconPlugin.BeaconPlugin")
+        self.init(
+            fileName: BaseBeaconPlugin.beaconFileName,
+            pluginName: BaseBeaconPlugin.beaconPluginName
+        )
         callback = onBeacon
         self.plugins = plugins
     }
@@ -68,12 +87,15 @@ open class BaseBeaconPlugin<BeaconStruct: Decodable>: JSBasePlugin {
     /// - action: The action that was taken for the beacon
     /// - args: The context of the beacon
     public func beacon(assetBeacon: AssetBeacon) {
+        // Capture once: `teardown()` nils `pluginRef`, and a second read could otherwise
+        // observe that between the evaluateScript and the invokeMethod.
         guard
+            let pluginRef,
             let beacon = try? JSONEncoder().encode(assetBeacon),
             let beaconString = String(data: beacon, encoding: .utf8),
-            let beaconObject = pluginRef?.context.evaluateScript("(\(beaconString))")
+            let beaconObject = pluginRef.context.evaluateScript("(\(beaconString))")
         else { return }
-        pluginRef?.invokeMethod("beacon", withArguments: [beaconObject])
+        pluginRef.invokeMethod("beacon", withArguments: [beaconObject])
     }
 
     override open func setup(context: JSContext) {
@@ -85,6 +107,13 @@ open class BaseBeaconPlugin<BeaconStruct: Decodable>: JSBasePlugin {
             buildBeacon: AsyncHook2(baseValue: pluginRef, name: "buildBeacon"),
             cancelBeacon: Hook2(baseValue: pluginRef, name: "cancelBeacon")
         )
+    }
+
+    /// Also releases `hooks` (which hold the old `pluginRef`) and child beacon plugins.
+    override open func teardown() {
+        hooks = nil
+        plugins.forEach { $0.teardown() }
+        super.teardown()
     }
 
     override open func getUrlForFile(fileName: String) -> URL? {
