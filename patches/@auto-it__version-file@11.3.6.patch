@@ -1,0 +1,14 @@
+diff --git a/dist/index.js b/dist/index.js
+index fcc166c..99b3bd4 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -160,6 +160,9 @@ class VersionFilePlugin {
+                 prefixedVersion
+             ]);
+             await core_1.execPromise("git", ["push", auto.remote, branch, "--tags"]);
++            // Reset temporary next versioning, as the canary hook does. Otherwise VERSION is left
++            // modified and later plugins (e.g. all-contributors) see a dirty tree.
++            await gitReset(auto);
+             return preReleaseVersions;
+         });
+     }
