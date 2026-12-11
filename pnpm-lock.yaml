@@ -9,6 +9,9 @@ overrides:
   jackspeak: 2.1.1
 
 patchedDependencies:
+  '@auto-it/all-contributors@11.3.6':
+    hash: 06b4c53dd149e1b836a4e630379942487c3d999ddff80147b5310a5c4c296dad
+    path: patches/@auto-it__all-contributors@11.3.6.patch
   '@auto-it/core@11.3.6':
     hash: 7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571
     path: patches/@auto-it__core@11.3.6.patch
@@ -34,7 +37,7 @@ importers:
         version: 6.0.2(astro@5.15.2(@types/node@20.19.10)(jiti@2.5.1)(rollup@4.46.2)(terser@5.43.1)(typescript@5.5.3)(yaml@2.8.1))(tailwindcss@3.4.17(ts-node@10.9.2(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)))(ts-node@10.9.2(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3))
       '@auto-it/all-contributors':
         specifier: 11.3.6
-        version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
+        version: 11.3.6(patch_hash=06b4c53dd149e1b836a4e630379942487c3d999ddff80147b5310a5c4c296dad)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@auto-it/omit-release-notes':
         specifier: 11.3.6
         version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
@@ -10579,7 +10582,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@auto-it/all-contributors@11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
+  '@auto-it/all-contributors@11.3.6(patch_hash=06b4c53dd149e1b836a4e630379942487c3d999ddff80147b5310a5c4c296dad)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
     dependencies:
       '@auto-it/bot-list': 11.3.6
       '@auto-it/core': 11.3.6(patch_hash=7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
