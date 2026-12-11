@@ -197,7 +197,8 @@
     ],
     "patchedDependencies": {
       "@auto-it/all-contributors@11.3.6": "patches/@auto-it__all-contributors@11.3.6.patch",
-      "@auto-it/core@11.3.6": "patches/@auto-it__core@11.3.6.patch"
+      "@auto-it/core@11.3.6": "patches/@auto-it__core@11.3.6.patch",
+      "@auto-it/version-file@11.3.6": "patches/@auto-it__version-file@11.3.6.patch"
     }
   },
   "resolutions": {
