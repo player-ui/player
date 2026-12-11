@@ -74,10 +74,6 @@ commands:
       - run:
           command: |
             source ~/.bashrc
-            # The all-contributors plugin runs `git add` on README.md/.all-contributorsrc and fails
-            # with "pathspec 'bazel-player/...' is beyond a symbolic link" when Bazel's convenience
-            # symlinks exist. Remove them (iOS Publish below recreates them).
-            find . -maxdepth 1 -type l -name 'bazel-*' -delete
             npx pnpm@10.18.1 install --frozen-lockfile
             npx pnpm@10.18.1 exec auto shipit -vv --only-graduate-with-release-label
           no_output_timeout: 40m

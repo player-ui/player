@@ -1,0 +1,38 @@
+diff --git a/dist/index.js b/dist/index.js
+index a035c54..426ef8d 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -238,13 +238,26 @@ class AllContributorsPlugin {
+                 await core_1.execPromise("git", ["add", ".all-contributorsrc"]);
+                 await await_to_js_1.default(core_1.execPromise("git", ["add", "**/README.md"]));
+                 await await_to_js_1.default(core_1.execPromise("git", ["add", "**/.all-contributorsrc"]));
+-                await core_1.execPromise("git", [
+-                    "commit",
+-                    "--no-verify",
+-                    "-m",
+-                    '"Update contributors [skip ci]"',
+-                ]);
+-                auto.logger.verbose.warn('Committed updates to "README.md" and ".all-contributorsrc" files.');
++                // Skip the commit when nothing was staged (e.g. no new contributors); `git commit` would exit 1.
++                let hasStagedChanges = false;
++                try {
++                    await core_1.execPromise("git", ["diff", "--cached", "--quiet"]);
++                }
++                catch (_a) {
++                    hasStagedChanges = true;
++                }
++                if (hasStagedChanges) {
++                    await core_1.execPromise("git", [
++                        "commit",
++                        "--no-verify",
++                        "-m",
++                        '"Update contributors [skip ci]"',
++                    ]);
++                    auto.logger.verbose.warn('Committed updates to "README.md" and ".all-contributorsrc" files.');
++                }
++                else {
++                    auto.logger.verbose.warn('No contributor changes staged, skipping commit.');
++                }
+             }
+             else {
+                 auto.logger.verbose.warn('No changes to "README.md" or ".all-contributorsrc" files.');
