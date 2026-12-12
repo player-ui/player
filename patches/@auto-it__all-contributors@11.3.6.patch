@@ -1,0 +1,25 @@
+diff --git a/dist/index.js b/dist/index.js
+index a035c54..68dcc55 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -232,7 +232,19 @@ class AllContributorsPlugin {
+                 }
+             }, Promise.resolve());
+             process.chdir(rootDir);
+-            const changedFiles = await core_1.execPromise("git", ["status", "--porcelain"]);
++            // Only look at the files this plugin edits. A broad `git status` also picks up unrelated
++            // changes (e.g. VERSION during `next`), and then `git commit` fails with nothing staged.
++            // Pathspecs are quoted because execPromise runs through a shell, which would otherwise
++            // expand `**` to a single directory level and miss the root README.
++            const changedFiles = await core_1.execPromise("git", [
++                "diff",
++                "--name-only",
++                "--",
++                "'README.md'",
++                "'.all-contributorsrc'",
++                "'**/README.md'",
++                "'**/.all-contributorsrc'",
++            ]);
+             if (changedFiles) {
+                 await core_1.execPromise("git", ["add", "README.md"]);
+                 await core_1.execPromise("git", ["add", ".all-contributorsrc"]);

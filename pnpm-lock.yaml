@@ -9,9 +9,15 @@ overrides:
   jackspeak: 2.1.1
 
 patchedDependencies:
+  '@auto-it/all-contributors@11.3.6':
+    hash: 3adfc446a10c04df77f19c45decc0102d12343b6f5adadf750a01c72e60f16d2
+    path: patches/@auto-it__all-contributors@11.3.6.patch
   '@auto-it/core@11.3.6':
     hash: 7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571
     path: patches/@auto-it__core@11.3.6.patch
+  '@auto-it/version-file@11.3.6':
+    hash: 4bc7d68129b255f4c0793bfaf0246ced5d0d5291ec20431203dbd818eb0a8df3
+    path: patches/@auto-it__version-file@11.3.6.patch
 
 importers:
 
@@ -34,7 +40,7 @@ importers:
         version: 6.0.2(astro@5.15.2(@types/node@20.19.10)(jiti@2.5.1)(rollup@4.46.2)(terser@5.43.1)(typescript@5.5.3)(yaml@2.8.1))(tailwindcss@3.4.17(ts-node@10.9.2(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)))(ts-node@10.9.2(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3))
       '@auto-it/all-contributors':
         specifier: 11.3.6
-        version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
+        version: 11.3.6(patch_hash=3adfc446a10c04df77f19c45decc0102d12343b6f5adadf750a01c72e60f16d2)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@auto-it/omit-release-notes':
         specifier: 11.3.6
         version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
@@ -43,7 +49,7 @@ importers:
         version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@auto-it/version-file':
         specifier: 11.3.6
-        version: 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
+        version: 11.3.6(patch_hash=4bc7d68129b255f4c0793bfaf0246ced5d0d5291ec20431203dbd818eb0a8df3)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@babel/preset-env':
         specifier: ^7.23.8
         version: 7.28.0(@babel/core@7.28.0)
@@ -10579,7 +10585,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@auto-it/all-contributors@11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
+  '@auto-it/all-contributors@11.3.6(patch_hash=3adfc446a10c04df77f19c45decc0102d12343b6f5adadf750a01c72e60f16d2)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
     dependencies:
       '@auto-it/bot-list': 11.3.6
       '@auto-it/core': 11.3.6(patch_hash=7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
@@ -10731,7 +10737,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@auto-it/version-file@11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
+  '@auto-it/version-file@11.3.6(patch_hash=4bc7d68129b255f4c0793bfaf0246ced5d0d5291ec20431203dbd818eb0a8df3)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)':
     dependencies:
       '@auto-it/core': 11.3.6(patch_hash=7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       fp-ts: 2.16.10
@@ -14910,7 +14916,7 @@ snapshots:
       '@auto-it/core': 11.3.6(patch_hash=7348abdff98f4b4f40c0ae8225b3979f5ea6f44ddd650c8d6aabba63786c7571)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@auto-it/npm': 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       '@auto-it/released': 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
-      '@auto-it/version-file': 11.3.6(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
+      '@auto-it/version-file': 11.3.6(patch_hash=4bc7d68129b255f4c0793bfaf0246ced5d0d5291ec20431203dbd818eb0a8df3)(@swc/core@1.13.3(@swc/helpers@0.5.17))(@types/node@20.19.10)(typescript@5.5.3)
       await-to-js: 3.0.0
       chalk: 4.1.2
       command-line-application: 0.10.1
