@@ -8,9 +8,13 @@ import * as ManagedPlayer from "./ManagedPlayer.stories";
 
 This shows the most basic way of rendering Player in a React app.
 
-Create a React Player using the `useReactPlayer` hook, pass it a flow to render, and use the `ReactPlayer.Component` to render the component in your app:
+Create a React Player using the `useReactPlayer` hook and pass it a flow to render. Wrap `ReactPlayer.Component` in a Suspense boundary so the app has a loading state while Player waits for its first view:
 
 ```tsx
+import React from "react";
+import { useReactPlayer } from "@player-ui/react";
+import { ReferenceAssetsPlugin } from "@player-ui/reference-assets-plugin-react";
+
 const App = () => {
   const { reactPlayer } = useReactPlayer({
     plugins: [new ReferenceAssetsPlugin()],
@@ -20,11 +24,17 @@ const App = () => {
     reactPlayer.start(/** Add content here */);
   }, []);
 
-  return <reactPlayer.Component />;
+  return (
+    <React.Suspense fallback={<p role="status">Loading player…</p>}>
+      <reactPlayer.Component />
+    </React.Suspense>
+  );
 };
 ```
 
 <Story of={PlayerStory.ReactPlayer} />
+
+For a first-load check, open the [standalone counter story](https://player-ui.github.io/next/storybook-demo/iframe.html?id=react-player--react-player&viewMode=story) in a fresh profile or a [browser sandbox](https://cloudbrowser.tv/browser-sandbox). The first button reads **Count: 0**. Click it once and check that it reads **Count: 1**.
 
 # Managed React Player
 

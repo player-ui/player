@@ -137,11 +137,17 @@ const content = {
 reactPlayer.start(content);
 ```
 
-With Player running your content, you'll need to actually render out what is processed. To do this, you can use the React Player's component API to insert it into your React tree.
+Use the React Player component to render the flow in your React tree. A Suspense boundary displays a fallback until Player has a view ready.
 
-```javascript
+```jsx
+import { Suspense } from "react";
+
 const MyApp = () => {
-  return <reactPlayer.Component />;
+  return (
+    <Suspense fallback={<p role="status">Loading player…</p>}>
+      <reactPlayer.Component />
+    </Suspense>
+  );
 };
 ```
 
