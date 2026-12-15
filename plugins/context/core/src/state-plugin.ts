@@ -1,11 +1,29 @@
-import type { Player, PlayerPlugin } from "@player-ui/player";
+import type {
+  BindingParser,
+  DataModelOptions,
+  Player,
+  PlayerPlugin,
+} from "@player-ui/player";
 import { defineContextKey } from "./key";
 import { StateContextPluginSymbol } from "./symbols";
 import { getContextPlugin, STATES_KEEPING_VIEW } from "./utils";
+import { createGetDataAction } from "./createGetDataAction";
+import { createGetValidationAction } from "./createGetValidationAction";
+import { toContextValidation } from "./toContextValidation";
 import type { ContextKey } from "./types";
 
 /** Set a single binding in the Player data model. */
 export type SetDataAction = (binding: string, value: unknown) => void;
+
+/**
+ * Read a binding from the Player data model. The binding string goes through
+ * the player's binding parser, and default values and formatting apply per
+ * `options`.
+ */
+export type GetDataAction = (
+  binding: string,
+  options?: DataModelOptions,
+) => unknown;
 
 /** Transition the running flow using the given transition value. */
 export type TransitionAction = (transition: string) => void;
@@ -25,6 +43,14 @@ export type ValidationContext = {
   /** Active validations per binding string. */
   byBinding: Record<string, ReadonlyArray<ContextValidation>>;
 };
+
+/**
+ * Read the active validations for a binding. The binding string goes through
+ * the player's binding parser; returns an empty array when there are none.
+ */
+export type GetValidationAction = (
+  binding: string,
+) => ReadonlyArray<ContextValidation>;
 
 /** Identifier of the currently-running flow. */
 export const flowIdContextKey: ContextKey<string> = defineContextKey<string>(
@@ -81,6 +107,27 @@ export const setDataActionKey: ContextKey<SetDataAction> =
   );
 
 /**
+ * Action entry whose value is a callable that reads a binding from the data
+ * model. Read via `ctx.get(getDataActionKey)`; absent until a flow is running.
+ */
+export const getDataActionKey: ContextKey<GetDataAction> =
+  defineContextKey<GetDataAction>(
+    "player.data.get",
+    "Read a value from the Player data model at the given binding",
+  );
+
+/**
+ * Action entry whose value is a callable that returns the active validations
+ * for a binding. Read via `ctx.get(getValidationActionKey)`; absent until a
+ * flow is running.
+ */
+export const getValidationActionKey: ContextKey<GetValidationAction> =
+  defineContextKey<GetValidationAction>(
+    "player.validation.get",
+    "Get the active validations for the given binding",
+  );
+
+/**
  * Action entry whose value is a callable that transitions the running flow.
  * Read via `ctx.get(transitionActionKey)`; absent until a flow is running.
  */
@@ -118,10 +165,16 @@ export type PlayerStateContext = {
     model?: unknown;
     /** Set a value in the data model at the given binding. */
     set?: SetDataAction;
+    /** Read a value from the data model at the given binding. */
+    get?: GetDataAction;
   };
-  /** Validation state for the running view, keyed by binding. Absent until a
-   * validation controller is bound. */
-  validation?: ValidationContext;
+  /** Validation state for the running view, keyed by binding. Absent while no
+   * view is active (so `get` is absent too; read `getValidationActionKey`
+   * directly in that case). */
+  validation?: ValidationContext & {
+    /** Get the active validations for the given binding. */
+    get?: GetValidationAction;
+  };
 };
 
 /**
@@ -170,22 +223,20 @@ export class StateContextPlugin implements PlayerPlugin {
     let validationController: ValidationControllerLike | undefined;
     // False while the flow is in a state without a view (e.g. EXTERNAL).
     let viewActive = false;
+    // The player's binding parser, captured so string bindings handed to the
+    // get actions resolve exactly as they do in the view and data flow.
+    let bindingParser: BindingParser | undefined;
 
     const publishValidation = () => {
       if (!validationController || !viewActive) return;
       const byBinding: Record<string, ReadonlyArray<ContextValidation>> = {};
       let canTransition = true;
       validationController.getBindings().forEach((binding) => {
-        const all = (validationController!
-          .getValidationForBinding(binding)
-          ?.getAll() ?? []) as ReadonlyArray<ContextValidation>;
+        const all =
+          validationController!.getValidationForBinding(binding)?.getAll() ??
+          [];
         if (all.length === 0) return;
-        byBinding[binding.asString()] = all.map((v) => ({
-          severity: v.severity,
-          message: v.message,
-          displayTarget: v.displayTarget,
-          blocking: v.blocking,
-        }));
+        byBinding[binding.asString()] = all.map(toContextValidation);
         if (all.some((v) => v.blocking)) {
           canTransition = false;
         }
@@ -201,6 +252,8 @@ export class StateContextPlugin implements PlayerPlugin {
     ctx.register(playerStatusContextKey);
     ctx.register(validationContextKey);
     ctx.register(setDataActionKey);
+    ctx.register(getDataActionKey);
+    ctx.register(getValidationActionKey);
     ctx.register(transitionActionKey);
 
     // Player's own state is synchronously "not-started" from construction —
@@ -218,6 +271,8 @@ export class StateContextPlugin implements PlayerPlugin {
         playerStatusContextKey,
         validationContextKey,
         setDataActionKey,
+        getDataActionKey,
+        getValidationActionKey,
         transitionActionKey,
       ],
       compute: (read) => {
@@ -228,6 +283,9 @@ export class StateContextPlugin implements PlayerPlugin {
         const viewResolved = read(viewContextKey);
         const dataModel = read(dataContextKey);
         const setData = read(setDataActionKey);
+        const getData = read(getDataActionKey);
+        const getValidation = read(getValidationActionKey);
+        const validation = read(validationContextKey);
 
         return {
           // Always present — seeded eagerly above and kept live by the
@@ -244,10 +302,14 @@ export class StateContextPlugin implements PlayerPlugin {
               ? { id: viewId, resolved: viewResolved }
               : undefined,
           data:
-            dataModel !== undefined || setData !== undefined
-              ? { model: dataModel, set: setData }
+            dataModel !== undefined ||
+            setData !== undefined ||
+            getData !== undefined
+              ? { model: dataModel, set: setData, get: getData }
               : undefined,
-          validation: read(validationContextKey),
+          validation: validation
+            ? { ...validation, get: getValidation }
+            : undefined,
         };
       },
     });
@@ -291,8 +353,20 @@ export class StateContextPlugin implements PlayerPlugin {
       });
     });
 
+    player.hooks.bindingParser.tap(this.name, (parser) => {
+      bindingParser = parser;
+    });
+
     player.hooks.validationController.tap(this.name, (vc) => {
       validationController = vc;
+      // The parser hook always fires before the validation controller hook;
+      // the guard only narrows the type.
+      if (bindingParser) {
+        ctx.set(
+          getValidationActionKey,
+          createGetValidationAction(vc, bindingParser),
+        );
+      }
       publishValidation();
     });
 
@@ -320,6 +394,7 @@ export class StateContextPlugin implements PlayerPlugin {
         dataController.set([[binding, value]]);
       };
       ctx.set(setDataActionKey, setData);
+      ctx.set(getDataActionKey, createGetDataAction(dataController));
 
       const publish = () => {
         ctx.set(dataContextKey, dataController.serialize());

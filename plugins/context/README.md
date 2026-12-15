@@ -132,24 +132,27 @@ new Player({ plugins: [ctx, new StateContextPlugin()] });
 
 It publishes these standard keys (each also importable):
 
-| Key                      | Description                                                            |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `flowIdContextKey`       | `player.flow.id` — running flow id                                     |
-| `flowStateContextKey`    | `player.flow.state` — current FSM (finite state machine) state         |
-| `viewIdContextKey`       | `player.view.id` — resolved view id                                    |
-| `viewContextKey`         | `player.view` — resolved view object                                   |
-| `dataContextKey`         | `player.data` — data model tree                                        |
-| `playerStatusContextKey` | `player.status` — not-started / in-progress / completed / error        |
-| `validationContextKey`   | `player.validation` — active validations per binding + `canTransition` |
-| `setDataActionKey`       | `player.data.set` — callable that sets a binding                       |
-| `transitionActionKey`    | `player.flow.transition` — callable that transitions the flow          |
+| Key                      | Description                                                             |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `flowIdContextKey`       | `player.flow.id` — running flow id                                      |
+| `flowStateContextKey`    | `player.flow.state` — current FSM (finite state machine) state          |
+| `viewIdContextKey`       | `player.view.id` — resolved view id                                     |
+| `viewContextKey`         | `player.view` — resolved view object                                    |
+| `dataContextKey`         | `player.data` — data model tree                                         |
+| `playerStatusContextKey` | `player.status` — not-started / in-progress / completed / error         |
+| `validationContextKey`   | `player.validation` — active validations per binding + `canTransition`  |
+| `setDataActionKey`       | `player.data.set` — callable that sets a binding                        |
+| `getDataActionKey`       | `player.data.get` — callable that reads a binding                       |
+| `getValidationActionKey` | `player.validation.get` — callable that returns a binding's validations |
+| `transitionActionKey`    | `player.flow.transition` — callable that transitions the flow           |
 
 ### Aggregated `player.state`
 
 `playerStateContextKey` is a separate, importable key — not one of the
 standard keys in the table above — backed by a transform that rolls
 everything up into one `PlayerStateContext`. Actions are scoped to the
-construct they operate on: `transition` under `flow`, `set` under `data`.
+construct they operate on: `transition` under `flow`, `set` and `get` under
+`data`, `get` under `validation`.
 Actions are bound to the live controllers, so they are absent until a flow is
 in-progress.
 
@@ -169,6 +172,42 @@ state.validation?.byBinding["data.name"]; // [{ severity, message, displayTarget
 // Drive the running Player through the scoped actions:
 state.data?.set?.("name", "Grace");
 state.flow?.transition?.("Next");
+
+// Read through the Player's binding parser rather than walking the serialized
+// model or the `byBinding` keys yourself:
+state.data?.get?.("items.{{current}}.name"); // nested and query segments resolve to indexes
+state.data?.get?.('items[id="b"].name', { formatted: true });
+state.validation?.get?.("items.{{current}}.name"); // [{ severity, message, ... }], [] if none
+```
+
+### Reading bindings with `get`
+
+The serialized `player.data` tree and the `byBinding` keys of
+`player.validation` are plain snapshots. A binding string can contain segments
+that only Player's binding parser can resolve (a nested `{{path}}` reference or
+a query such as `items[id="b"]`), and reads through the data controller also apply
+default values and formatting. Splitting such a string on `.` and walking the
+snapshot bypasses all of that.
+
+`getDataActionKey` (`player.data.get`) and `getValidationActionKey`
+(`player.validation.get`) are callable entries, like `setDataActionKey`, so they
+survive where object entries are stripped of functions. They are bound to the
+live controllers and absent until a flow is in-progress; they are cleared when
+the flow ends. In the aggregate, `validation.get` sits alongside the validation
+snapshot, so it is absent whenever that snapshot is (no active view); the key
+itself stays readable.
+
+```ts
+import {
+  getDataActionKey,
+  getValidationActionKey,
+} from "@player-ui/context-plugin";
+
+// (binding: string, options?: DataModelOptions) => unknown
+ctx.get(getDataActionKey)?.("items.{{current}}.name", { formatted: true });
+
+// (binding: string) => ReadonlyArray<ContextValidation>
+ctx.get(getValidationActionKey)?.("items.{{current}}.name");
 ```
 
 > **Validation requires binding tracking.** `player.validation` mirrors the
