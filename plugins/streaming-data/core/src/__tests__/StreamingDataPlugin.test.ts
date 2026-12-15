@@ -246,6 +246,17 @@ const setup = ({
     );
   });
   const done = player.start(content).catch(() => undefined);
+  /** Starts another flow on the same player, once the last one has ended */
+  const startAgain = async (next: Flow = content) => {
+    player.start(next).catch(() => undefined);
+    await vitest.waitFor(() => {
+      const state = player.getState();
+      expect({
+        status: state.status,
+        error: state.status === "error" ? String(state.error) : undefined,
+      }).toEqual({ status: "in-progress", error: undefined });
+    });
+  };
 
   const controllers = () => {
     const state = player.getState();
@@ -266,6 +277,7 @@ const setup = ({
     plugin,
     player,
     done,
+    startAgain,
     log,
     announced,
     get,
@@ -288,6 +300,29 @@ const loadAll = async (test: Setup, items: Item[]) => {
 };
 
 const names = (test: Setup) => test.get("items").map(({ name }: Item) => name);
+
+const endFlow = async (test: Setup) => {
+  test.controllers().flow.transition("Done");
+  await vitest.waitFor(() =>
+    expect(test.player.getState().status).toBe("completed"),
+  );
+};
+
+/** The flow, with group set to `group` */
+const flowFor = (group: string): Flow => ({ ...flow, data: { group } });
+
+/** The flow, where the flow can end while a rename is saving */
+const leavableFlow: Flow = JSON.parse(JSON.stringify(flow));
+leavableFlow.navigation.FLOW_1 = {
+  ...(leavableFlow.navigation.FLOW_1 as object),
+  EXTERNAL_rename: {
+    state_type: "EXTERNAL",
+    ref: "commit-records",
+    param: { binding: "items", update: "selected", rowBinding: "row" },
+    eachRow: ["{{row.name}} = 'renamed'"],
+    transitions: { ...RETURNS, Done: "END_done" },
+  },
+} as Flow["navigation"]["FLOW_1"];
 
 describe("StreamingDataPlugin", () => {
   it("loads only when content asks, with its params resolved, and serves the records by reference", async () => {
@@ -491,7 +526,7 @@ describe("StreamingDataPlugin", () => {
     );
   });
 
-  it("cancels the load and drops the records when the flow ends", async () => {
+  it("cancels an unfinished load when the flow ends, and doesn't keep its records", async () => {
     const test = setup();
     test.evaluate("loadStreamingData('items')");
     test.push([item("a")], 2);
@@ -504,6 +539,12 @@ describe("StreamingDataPlugin", () => {
       expect(test.loads[0]?.signal.aborted).toBe(true),
     );
     expect(test.plugin.getCollection("items")).toBeUndefined();
+
+    await test.startAgain();
+    expect(test.get("items")).toEqual([]);
+    test.evaluate("loadStreamingData('items')");
+    await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+    expect(test.status()).toMatchObject({ loading: true, loadedRecords: 0 });
   });
 
   it("runs a flow that declares no collection where AbortController doesn't exist", async () => {
@@ -780,5 +821,189 @@ describe("StreamingDataPlugin", () => {
     expect(test.log.error).toHaveBeenCalledWith(
       "[StreamingDataPlugin] Can't save: `eachRow` goes on the state beside `param`, where Player leaves it as written",
     );
+  });
+
+  describe("across flows", () => {
+    it("serves a completed collection to a later flow without calling the source", async () => {
+      const test = setup();
+      await loadAll(test, [item("a"), item("b")]);
+      const collection = test.plugin.getCollection("items");
+      await endFlow(test);
+
+      await test.startAgain();
+      expect(test.status()).toMatchObject({ started: false, completed: false });
+
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() =>
+        expect(test.status()).toMatchObject({
+          started: true,
+          loading: false,
+          completed: true,
+          loadedRecords: 2,
+        }),
+      );
+      expect(test.loads).toHaveLength(1);
+      expect(test.plugin.getCollection("items")).toBe(collection);
+      expect(names(test)).toEqual(["A", "B"]);
+      expect(test.announced).toContain("items");
+    });
+
+    it("keeps the saves made in earlier flows", async () => {
+      const test = setup();
+      await loadAll(test, [item("a"), item("b")]);
+      test.controllers().data.set([["selected", ["a"]]]);
+      test.controllers().flow.transition("Rename");
+      await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+
+      expect(test.loads).toHaveLength(1);
+      expect(names(test)).toEqual(["renamed", "B"]);
+    });
+
+    it("loads from the source when a later flow's params differ", async () => {
+      const test = setup();
+      await loadAll(test, [item("a")]);
+      await endFlow(test);
+
+      await test.startAgain(flowFor("g2"));
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+      expect(test.loads[1]?.params).toEqual({ group: "g2" });
+      expect(test.get("items")).toEqual([]);
+
+      test.push([item("z")]);
+      test.end();
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+      expect(names(test)).toEqual(["Z"]);
+    });
+
+    it("loads from the source after a load that failed", async () => {
+      const test = setup();
+      test.evaluate("loadStreamingData('items')");
+      test.push([item("a")]);
+      test.fail("Offline");
+      await vitest.waitFor(() => expect(test.status()?.error).toBeDefined());
+      await endFlow(test);
+
+      await test.startAgain();
+      expect(test.get("items")).toEqual([]);
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+    });
+
+    it("loads from the source after a save the source threw on, since the backend may have saved it", async () => {
+      const test = setup({
+        commitWith: () => {
+          throw new Error("Timed out");
+        },
+      });
+      await loadAll(test, [item("a")]);
+      test.controllers().data.set([["selected", ["a"]]]);
+      test.controllers().flow.transition("Rename");
+      await vitest.waitFor(() =>
+        expect(test.status()?.lastCommit?.outcome).toBe("failed"),
+      );
+      await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+    });
+
+    it("serves the kept records after a save whose failures the source reported", async () => {
+      const test = setup({
+        commitWith: (changes) => ({
+          records: [],
+          removed: [],
+          failed: changes.update.map(({ key }) => ({ key, reason: "Locked" })),
+        }),
+      });
+      await loadAll(test, [item("a")]);
+      test.controllers().data.set([["selected", ["a"]]]);
+      test.controllers().flow.transition("Rename");
+      await vitest.waitFor(() =>
+        expect(test.status()?.lastCommit?.outcome).toBe("failed"),
+      );
+      await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+      expect(test.loads).toHaveLength(1);
+    });
+
+    it("merges a save that finishes after its flow ended, and serves it to the next flow", async () => {
+      const test = setup({ content: leavableFlow });
+      await loadAll(test, [item("a"), item("b")]);
+      test.controllers().data.set([["selected", ["a"]]]);
+      const release = test.holdSaves();
+      test.controllers().flow.transition("Rename");
+      await vitest.waitFor(() => expect(test.saving()).toBe("Saving: true"));
+      await endFlow(test);
+
+      release();
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+
+      expect(test.loads).toHaveLength(1);
+      expect(test.commits[0]?.update).toHaveLength(1);
+      await vitest.waitFor(() => expect(names(test)).toEqual(["renamed", "B"]));
+    });
+
+    it("drops everything kept on clear()", async () => {
+      const test = setup();
+      await loadAll(test, [item("a")]);
+      await endFlow(test);
+
+      test.plugin.clear();
+      await test.startAgain();
+      expect(test.get("items")).toEqual([]);
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+    });
+
+    it("doesn't keep the current flow's records after clear()", async () => {
+      const test = setup();
+      await loadAll(test, [item("a")]);
+
+      test.plugin.clear();
+      expect(names(test)).toEqual(["A"]);
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+    });
+  });
+
+  it("keeps a record saved during a load from going back to an older copy a later batch holds", async () => {
+    const test = setup();
+    test.evaluate("loadStreamingData('items')");
+    test.push([item("a"), item("b"), item("c")], 2);
+    await vitest.waitFor(() => expect(test.status()?.loadedRecords).toBe(3));
+
+    test.controllers().data.set([["selected", ["a"]]]);
+    test.controllers().flow.transition("Rename");
+    await vitest.waitFor(() =>
+      expect(test.status()?.lastCommit?.outcome).toBe("saved"),
+    );
+    await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+    test.controllers().data.set([["selected", ["b"]]]);
+    test.controllers().flow.transition("Remove");
+    await vitest.waitFor(() => expect(test.status()?.loadedRecords).toBe(2));
+    await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+
+    test.push([item("a"), item("b"), item("d")]);
+    test.end();
+    await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+
+    expect(names(test)).toEqual(["renamed", "C", "D"]);
   });
 });

@@ -21,7 +21,12 @@ import type { ExternalStateHandler } from "@player-ui/external-state-plugin";
 import queueMicrotask from "queue-microtask";
 import { collectChanges, requestedKeys } from "./collectChanges";
 import type { ChangeContext } from "./collectChanges";
-import { ActiveLoad, CollectionState } from "./CollectionState";
+import {
+  ActiveLoad,
+  canServe,
+  CollectionState,
+  KeptCollection,
+} from "./CollectionState";
 import {
   CollectionDeclaration,
   findCollectionDeclarations,
@@ -138,6 +143,12 @@ const keysOf = (changes: RecordChanges<object>): string[] => [
  * the save current, and updating, until the flow moves on; that view can show the save's progress.
  * A save started from an overlay (see StreamingDataPluginOptions) shows the view underneath it.
  *
+ * Records outlive the flow that loaded them. Each declared binding, status, and source keeps one
+ * collection, which later flows declaring the same ones reuse: loading it with the params of its
+ * last completed load serves the kept records without calling the source. A load that didn't
+ * complete, and a collection the backend may no longer match because a save's outcome is unknown,
+ * aren't kept past the flow; clear() drops everything kept.
+ *
  * The plugin doesn't sort, search, filter, or page; whatever shows the collection does.
  */
 export class StreamingDataPlugin implements PlayerPlugin {
@@ -154,6 +165,9 @@ export class StreamingDataPlugin implements PlayerPlugin {
   private readonly writeSymbol: symbol = Symbol("streaming-data-refresh");
 
   private declared: CollectionDeclaration[] = [];
+
+  /** Records kept across flows, by binding, status binding, and source */
+  private readonly kept = new Map<string, KeptCollection>();
 
   // Per-flow state, replaced whenever a new flow starts.
   private states = new Map<string, CollectionState>();
@@ -257,7 +271,8 @@ export class StreamingDataPlugin implements PlayerPlugin {
 
   /**
    * Starts loading the collection at `binding`. Does nothing if it already started with the same
-   * params; with different params, drops the records and loads again.
+   * params; with different params, drops the records and loads again. Serves the records an earlier
+   * flow kept, without calling the source, when they can be (see the class description).
    */
   load(binding: string): void {
     const state = this.find(binding);
@@ -277,6 +292,20 @@ export class StreamingDataPlugin implements PlayerPlugin {
   ): Promise<CommitOutcome> {
     const state = this.find(binding);
     return state ? this.commitChanges(state, changes) : "failed";
+  }
+
+  /**
+   * Drops the records kept from earlier flows, so the next load calls the source. The current
+   * flow's collections stay until it ends, and aren't kept after it.
+   */
+  clear(): void {
+    this.kept.forEach((kept, slot) => {
+      if (this.stateList.some((state) => state.kept === kept)) {
+        kept.untrusted = true;
+      } else {
+        this.kept.delete(slot);
+      }
+    });
   }
 
   /** Changes records locally, without saving: merges `records` by key and drops `removed` */
@@ -389,15 +418,27 @@ export class StreamingDataPlugin implements PlayerPlugin {
       used.push(bindingString, statusBinding);
 
       const source = this.sources.get(declaration.ref);
-      const keyOf = (record: object): string => source?.key(record) ?? "";
-      const collection = new RecordCollection<object>(
+      const slot = JSON.stringify([
         bindingString,
         statusBinding,
-        keyOf,
-      );
+        declaration.ref,
+      ]);
+      let kept = this.kept.get(slot);
+      if (!kept) {
+        const keyOf = (record: object): string => source?.key(record) ?? "";
+        kept = {
+          collection: new RecordCollection<object>(
+            bindingString,
+            statusBinding,
+            keyOf,
+          ),
+          untrusted: false,
+        };
+        this.kept.set(slot, kept);
+      }
       states.set(
         bindingString,
-        new CollectionState(parsed, declaration, collection, source),
+        new CollectionState(parsed, declaration, kept, source),
       );
     });
 
@@ -431,12 +472,37 @@ export class StreamingDataPlugin implements PlayerPlugin {
     flowAbort.signal.addEventListener("abort", () => controller.abort(), {
       once: true,
     });
-    const load: ActiveLoad = { params, paramsKey, controller };
+    const load: ActiveLoad = {
+      params,
+      paramsKey,
+      controller,
+      savedKeys: new Set(),
+    };
     state.begin(load);
+    const serve = !retry && canServe(state.kept, paramsKey);
+    if (!serve) {
+      state.kept.completedParams = undefined;
+      state.kept.untrusted = false;
+    }
     // Started outside the expression or read that asked for it, which mustn't write to the model.
     queueMicrotask(() => {
-      this.run(state, load);
+      if (serve) this.serveKept(state, load);
+      else this.run(state, load);
     });
+  }
+
+  /** Completes a load from the records an earlier flow loaded */
+  private serveKept(state: CollectionState, load: ActiveLoad): void {
+    if (load.controller.signal.aborted || state.load !== load) return;
+    this.writeStatus(
+      state,
+      state.reset({
+        started: true,
+        completed: true,
+        loadedRecords: state.collection.records.length,
+      }),
+    );
+    this.notifyChanged(state);
   }
 
   private async run(state: CollectionState, load: ActiveLoad): Promise<void> {
@@ -474,7 +540,14 @@ export class StreamingDataPlugin implements PlayerPlugin {
         signal: load.controller.signal,
       })) {
         if (!isCurrent()) return;
-        const change = state.collection.append(batch.records);
+        const { savedKeys } = load;
+        const records =
+          savedKeys.size === 0
+            ? batch.records
+            : batch.records.filter(
+                (record) => !savedKeys.has(state.collection.key(record)),
+              );
+        const change = state.collection.append(records);
         const loadedBatches = state.status.loadedBatches + 1;
         const totalBatches = batch.totalBatches ?? state.status.totalBatches;
         this.patchStatus(state, {
@@ -484,8 +557,10 @@ export class StreamingDataPlugin implements PlayerPlugin {
         });
         this.notifyChanged(state, change);
       }
-      if (isCurrent())
+      if (isCurrent()) {
+        state.kept.completedParams = load.paramsKey;
         this.patchStatus(state, { loading: false, completed: true });
+      }
     } catch (error) {
       if (!isCurrent()) return;
       const reason = toCollectionError(error);
@@ -584,18 +659,47 @@ export class StreamingDataPlugin implements PlayerPlugin {
     }
 
     this.patchStatus(state, { committing: true });
+    const { kept } = state;
     try {
       const params = state.load?.params ?? this.resolveParams(state);
+      const paramsKey = JSON.stringify(params);
+      // Not aborted when the flow ends: the records are kept, so the save's result still matters.
       const result = await source.commit(changes, {
         params,
-        signal: flowAbort.signal,
+        signal: new AbortController().signal,
       });
-      // The flow ended while the save ran; its records are gone.
-      if (this.dataController !== dataController) return outcomeOf(result);
 
+      const current =
+        this.dataController === dataController
+          ? state
+          : this.stateList.find((other) => other.kept === kept);
+      // A load with other params replaced the records the save changed.
+      if ((current?.load?.paramsKey ?? paramsKey) !== paramsKey) {
+        if (current === state) this.patchStatus(state, { committing: false });
+        return outcomeOf(result);
+      }
       const change = state.collection.merge(result.records, result.removed);
       const outcome = outcomeOf(result);
       const saved = result.records.length + result.removed.length;
+      if (current?.load) {
+        const { savedKeys } = current.load;
+        result.records.forEach((record) =>
+          savedKeys.add(state.collection.key(record)),
+        );
+        result.removed.forEach((key) => savedKeys.add(key));
+      }
+      if (current !== state) {
+        // The flow ended while the save ran; a later flow showing the records gets them.
+        if (saved > 0) state.collection.committed(outcome);
+        if (current) {
+          this.patchStatus(current, {
+            loadedRecords: current.collection.records.length,
+          });
+          this.notifyChanged(current, change);
+        }
+        return outcome;
+      }
+
       this.patchStatus(state, {
         committing: false,
         loadedRecords: state.collection.records.length,
@@ -610,6 +714,8 @@ export class StreamingDataPlugin implements PlayerPlugin {
       this.notifyChanged(state, change);
       return outcome;
     } catch (error) {
+      // The backend may have saved the changes before the error, such as a timeout.
+      kept.untrusted = true;
       const reason = toCollectionError(error);
       if (this.dataController === dataController) {
         this.logger?.error(
@@ -686,9 +792,13 @@ export class StreamingDataPlugin implements PlayerPlugin {
     this.lastView = undefined;
     this.lastViewState = undefined;
     this.backgroundState = undefined;
-    // Dropped so a large collection can be collected as soon as the flow ends.
     this.states = new Map();
     this.stateList = [];
+    // Dropped so a large collection no later flow could serve can be collected now.
+    this.kept.forEach((kept, slot) => {
+      if (kept.completedParams === undefined || kept.untrusted)
+        this.kept.delete(slot);
+    });
   }
 
   private readonly loadHandler: ExpressionHandler<[string]> = (

@@ -9,7 +9,10 @@ export interface RecordBatch<R> {
 export interface SourceContext {
   /** The collection's `params` with every template resolved, as they were when loading started */
   params: Readonly<Record<string, unknown>>;
-  /** Aborted when the flow ends or a new load replaces this one */
+  /**
+   * For a load, aborted when the flow ends or a new load replaces this one. A save's isn't aborted:
+   * its result still merges into the records after the flow ends.
+   */
   signal: AbortSignal;
 }
 

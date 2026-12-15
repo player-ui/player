@@ -11,7 +11,22 @@ export interface ActiveLoad {
   params: Readonly<Record<string, unknown>>;
   paramsKey: string;
   controller: AbortController;
+  /** Keys saved or removed while the load runs; its later batches hold older copies of them */
+  savedKeys: Set<string>;
 }
+
+/** A collection's records, kept across flows */
+export interface KeptCollection {
+  readonly collection: RecordCollection<object>;
+  /** The params of the last load that finished without failing or being cancelled */
+  completedParams?: string;
+  /** The backend may no longer match the records, such as after a save whose outcome is unknown */
+  untrusted: boolean;
+}
+
+/** Whether a load with these params can serve the kept records instead of calling the source */
+export const canServe = (kept: KeptCollection, paramsKey: string): boolean =>
+  kept.completedParams === paramsKey && !kept.untrusted;
 
 export const INITIAL_STATUS: CollectionStatus = {
   started: false,
@@ -22,7 +37,7 @@ export const INITIAL_STATUS: CollectionStatus = {
   committing: false,
 };
 
-/** The per-flow state of one declared collection */
+/** The per-flow state of one declared collection, over the records kept across flows */
 export class CollectionState {
   readonly binding: BindingInstance;
 
@@ -30,7 +45,7 @@ export class CollectionState {
 
   readonly source?: RecordSource<object>;
 
-  readonly collection: RecordCollection<object>;
+  readonly kept: KeptCollection;
 
   private currentStatus: CollectionStatus = INITIAL_STATUS;
 
@@ -41,13 +56,17 @@ export class CollectionState {
   constructor(
     binding: BindingInstance,
     declaration: CollectionSourceDeclaration,
-    collection: RecordCollection<object>,
+    kept: KeptCollection,
     source?: RecordSource<object>,
   ) {
     this.binding = binding;
     this.declaration = declaration;
-    this.collection = collection;
+    this.kept = kept;
     this.source = source;
+  }
+
+  get collection(): RecordCollection<object> {
+    return this.kept.collection;
   }
 
   get status(): CollectionStatus {
