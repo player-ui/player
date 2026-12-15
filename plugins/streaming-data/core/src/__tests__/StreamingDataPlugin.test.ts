@@ -839,6 +839,7 @@ describe("StreamingDataPlugin", () => {
           started: true,
           loading: false,
           completed: true,
+          reused: true,
           loadedRecords: 2,
         }),
       );
@@ -879,6 +880,7 @@ describe("StreamingDataPlugin", () => {
       test.end();
       await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
       expect(names(test)).toEqual(["Z"]);
+      expect(test.status()?.reused).toBe(false);
     });
 
     it("loads from the source after a load that failed", async () => {
@@ -992,6 +994,24 @@ describe("StreamingDataPlugin", () => {
       expect(test.loads).toHaveLength(1);
       expect(test.commits[0]?.update).toHaveLength(1);
       await vitest.waitFor(() => expect(names(test)).toEqual(["renamed", "B"]));
+    });
+
+    it("loads from the source on reloadStreamingData, even with records it could serve", async () => {
+      const test = setup();
+      await loadAll(test, [item("a")]);
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("reloadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+      expect(test.status()).toMatchObject({ loading: true, reused: false });
+      test.push([item("a", "changed elsewhere")]);
+      test.end();
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+      expect(names(test)).toEqual(["changed elsewhere"]);
+
+      test.evaluate("reloadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(3));
     });
 
     it("drops everything kept on clear()", async () => {

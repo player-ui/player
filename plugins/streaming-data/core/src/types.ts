@@ -100,6 +100,8 @@ export interface CollectionStatus {
   started: boolean;
   loading: boolean;
   completed: boolean;
+  /** True when the load served the records an earlier flow kept, without calling the source */
+  reused: boolean;
   loadedBatches: number;
   totalBatches?: number;
   loadedRecords: number;

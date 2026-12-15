@@ -32,6 +32,7 @@ export const INITIAL_STATUS: CollectionStatus = {
   started: false,
   loading: false,
   completed: false,
+  reused: false,
   loadedBatches: 0,
   loadedRecords: 0,
   committing: false,

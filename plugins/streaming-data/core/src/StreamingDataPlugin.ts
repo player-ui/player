@@ -51,6 +51,12 @@ export const LOAD_EXPRESSION_NAME = "loadStreamingData";
 /** Loads a collection again after its load failed or its records became untrusted: retryStreamingData(binding) */
 export const RETRY_EXPRESSION_NAME = "retryStreamingData";
 
+/** Loads a collection from its source even if it could serve kept records: reloadStreamingData(binding) */
+export const RELOAD_EXPRESSION_NAME = "reloadStreamingData";
+
+/** How a load starts: as asked by content, as a retry, or from the source whatever is kept */
+type StartMode = "load" | "retry" | "reload";
+
 /** The `ref` of the EXTERNAL state that saves a collection's changes */
 export const COMMIT_RECORDS_REF = "commit-records";
 
@@ -233,6 +239,10 @@ export class StreamingDataPlugin implements PlayerPlugin {
       this.evaluator = evaluator;
       evaluator.addExpressionFunction(LOAD_EXPRESSION_NAME, this.loadHandler);
       evaluator.addExpressionFunction(RETRY_EXPRESSION_NAME, this.retryHandler);
+      evaluator.addExpressionFunction(
+        RELOAD_EXPRESSION_NAME,
+        this.reloadHandler,
+      );
     });
 
     player.hooks.dataController.tap(this.name, (dataController) =>
@@ -277,13 +287,22 @@ export class StreamingDataPlugin implements PlayerPlugin {
    */
   load(binding: string): void {
     const state = this.find(binding);
-    if (state) this.start(state, false);
+    if (state) this.start(state, "load");
+  }
+
+  /**
+   * Loads the collection at `binding` from its source, even when it already loaded or an earlier
+   * flow kept records it could serve, such as after a page outside the plugin changed the backend
+   */
+  reload(binding: string): void {
+    const state = this.find(binding);
+    if (state) this.start(state, "reload");
   }
 
   /** Loads the collection at `binding` again, if its last load failed or its records are untrusted */
   retry(binding: string): void {
     const state = this.find(binding);
-    if (state) this.start(state, true);
+    if (state) this.start(state, "retry");
   }
 
   /** Saves `changes` through the collection's source; see commitRecordsHandler */
@@ -469,14 +488,14 @@ export class StreamingDataPlugin implements PlayerPlugin {
     });
   }
 
-  private start(state: CollectionState, retry: boolean): void {
+  private start(state: CollectionState, mode: StartMode): void {
     const { flowAbort } = this;
     const { error, untrusted } = state.status;
-    if (!flowAbort || (retry && !error && !untrusted)) return;
+    if (!flowAbort || (mode === "retry" && !error && !untrusted)) return;
 
     const params = this.resolveParams(state);
     const paramsKey = JSON.stringify(params);
-    if (!retry && state.load?.paramsKey === paramsKey) return;
+    if (mode === "load" && state.load?.paramsKey === paramsKey) return;
 
     const controller = new AbortController();
     flowAbort.signal.addEventListener("abort", () => controller.abort(), {
@@ -489,7 +508,7 @@ export class StreamingDataPlugin implements PlayerPlugin {
       savedKeys: new Set(),
     };
     state.begin(load);
-    const serve = !retry && canServe(state.kept, paramsKey);
+    const serve = mode === "load" && canServe(state.kept, paramsKey);
     if (!serve) {
       state.kept.completedParams = undefined;
       state.kept.untrusted = false;
@@ -509,6 +528,7 @@ export class StreamingDataPlugin implements PlayerPlugin {
       state.reset({
         started: true,
         completed: true,
+        reused: true,
         loadedRecords: state.collection.records.length,
       }),
     );
@@ -823,5 +843,12 @@ export class StreamingDataPlugin implements PlayerPlugin {
     binding,
   ) => {
     this.retry(binding);
+  };
+
+  private readonly reloadHandler: ExpressionHandler<[string]> = (
+    context,
+    binding,
+  ) => {
+    this.reload(binding);
   };
 }
