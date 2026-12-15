@@ -895,7 +895,7 @@ describe("StreamingDataPlugin", () => {
       await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
     });
 
-    it("loads from the source after a save the source threw on, since the backend may have saved it", async () => {
+    it("marks the records untrusted after a save the source threw on, and loads them in the next flow, since the backend may have saved it", async () => {
       const test = setup({
         commitWith: () => {
           throw new Error("Timed out");
@@ -908,11 +908,48 @@ describe("StreamingDataPlugin", () => {
         expect(test.status()?.lastCommit?.outcome).toBe("failed"),
       );
       await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+      expect(test.status()?.untrusted).toBe(true);
+      expect(names(test)).toEqual(["A"]);
       await endFlow(test);
 
       await test.startAgain();
       test.evaluate("loadStreamingData('items')");
       await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+      expect(test.status()?.untrusted).toBe(false);
+    });
+
+    it("loads untrusted records again in the same flow when content retries", async () => {
+      let rejection: Error | undefined = new Error("Timed out");
+      const test = setup({
+        commitWith: (changes) => {
+          if (rejection) throw rejection;
+          return saveAll(changes);
+        },
+      });
+      await loadAll(test, [item("a")]);
+      test.evaluate("retryStreamingData('items')");
+      await Promise.resolve();
+      expect(test.loads).toHaveLength(1);
+
+      test.controllers().data.set([["selected", ["a"]]]);
+      test.controllers().flow.transition("Rename");
+      await vitest.waitFor(() => expect(test.status()?.untrusted).toBe(true));
+      await vitest.waitFor(() => expect(test.stateName()).toBe("VIEW_main"));
+      rejection = undefined;
+
+      test.evaluate("retryStreamingData('items')");
+      await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
+      expect(test.status()).toMatchObject({ loading: true, untrusted: false });
+      test.push([item("a", "saved by the backend")]);
+      test.end();
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+      expect(names(test)).toEqual(["saved by the backend"]);
+      await endFlow(test);
+
+      await test.startAgain();
+      test.evaluate("loadStreamingData('items')");
+      await vitest.waitFor(() => expect(test.status()?.completed).toBe(true));
+      expect(test.loads).toHaveLength(2);
     });
 
     it("serves the kept records after a save whose failures the source reported", async () => {
@@ -969,12 +1006,13 @@ describe("StreamingDataPlugin", () => {
       await vitest.waitFor(() => expect(test.loads).toHaveLength(2));
     });
 
-    it("doesn't keep the current flow's records after clear()", async () => {
+    it("marks the current flow's records untrusted on clear(), and doesn't keep them", async () => {
       const test = setup();
       await loadAll(test, [item("a")]);
 
       test.plugin.clear();
       expect(names(test)).toEqual(["A"]);
+      expect(test.status()?.untrusted).toBe(true);
       await endFlow(test);
 
       await test.startAgain();

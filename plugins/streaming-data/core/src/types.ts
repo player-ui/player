@@ -105,6 +105,11 @@ export interface CollectionStatus {
   loadedRecords: number;
   /** True while a save is in flight */
   committing: boolean;
+  /**
+   * True when the backend may no longer match the records, such as after a save whose `commit`
+   * threw. A later flow loads them from the source; retryStreamingData does it in this one.
+   */
+  untrusted: boolean;
   lastCommit?: LastCommit;
   /** Why loading failed, if it did */
   error?: CollectionError;

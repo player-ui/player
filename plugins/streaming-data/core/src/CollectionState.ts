@@ -35,6 +35,7 @@ export const INITIAL_STATUS: CollectionStatus = {
   loadedBatches: 0,
   loadedRecords: 0,
   committing: false,
+  untrusted: false,
 };
 
 /** The per-flow state of one declared collection, over the records kept across flows */

@@ -109,7 +109,7 @@ Reading a collection never starts a load. Content starts one with the `loadStrea
 }
 ```
 
-Loading the same collection again with the same params does nothing. With different params, the plugin drops the records and loads again. A later flow can reuse the records; see [Keeping records across flows](#keeping-records-across-flows). After a load fails, `retryStreamingData('transactions')` starts it over.
+Loading the same collection again with the same params does nothing. With different params, the plugin drops the records and loads again. A later flow can reuse the records; see [Keeping records across flows](#keeping-records-across-flows). After a load fails, or while the records are `untrusted`, `retryStreamingData('transactions')` starts it over.
 
 While a load runs, the plugin writes this status to the status binding:
 
@@ -119,6 +119,7 @@ While a load runs, the plugin writes this status to the status binding:
 | `loadedBatches`, `totalBatches`, `loadedRecords` | How much has arrived                                                                |
 | `error`                                          | Why the load failed, if it did: a `message`, and a `kind` if the source gave one    |
 | `committing`                                     | Whether a save is running                                                           |
+| `untrusted`                                      | Whether the backend may no longer match the records; see below                      |
 | `lastCommit`                                     | The latest save's `outcome`, `saved` and `failed` counts, `failedKeys`, and `error` |
 
 To show progress when the source reports `totalBatches`, divide `loadedBatches` by it, as in `{{transactionsStatus.loadedBatches}} / {{transactionsStatus.totalBatches}}`.
@@ -130,10 +131,12 @@ Records outlive the flow that loaded them. A later flow that declares the same b
 The plugin reuses records only when it knows they match the backend, and loads from the source otherwise:
 
 - A load that failed, or didn't finish before its flow ended, isn't kept.
-- A save whose `commit` threw makes the collection load again in the next flow, because the backend may have saved the changes before the error. Records a source reports in `failed` don't, because the backend kept them as they were.
+- A save whose `commit` threw sets the status's `untrusted`, because the backend may have saved the changes before the error. Records a source reports in `failed` don't, because the backend kept them as they were.
 - A record saved or removed while a load runs keeps its saved version: later batches of that load skip it.
 
-Kept records assume every change to them goes through a `commit-records` save. When something else may have changed the backend, such as another app or a sign-in as someone else, call `clear()` on the plugin: the next load calls the source. Each declared collection keeps the records of its latest params only, and the plugin holds them until `clear()` or until the plugin itself is released.
+Untrusted records aren't kept past the flow, so the next flow loads them from the source. The current flow keeps showing them, and content decides what to do: `retryStreamingData('transactions')` loads them again now, for example behind a "Refresh" button shown while `{{transactionsStatus.untrusted}}` is true. A load that completes clears `untrusted`.
+
+Kept records assume every change to them goes through a `commit-records` save. When something else may have changed the backend, such as another app or a sign-in as someone else, call `clear()` on the plugin: the next load calls the source, and the current flow's collections become untrusted. Each declared collection keeps the records of its latest params only, and the plugin holds them until `clear()` or until the plugin itself is released.
 
 When a load or save fails, `error.message` is the message of the error the source threw, and the plugin copies a string `kind` from that error to `error.kind` without interpreting it. The source defines the kinds, such as `throttled` or `unavailable`, so content can branch on a stable value instead of the message.
 

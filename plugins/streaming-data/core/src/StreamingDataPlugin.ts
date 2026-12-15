@@ -48,7 +48,7 @@ import type {
 /** Starts loading a collection: loadStreamingData(binding) */
 export const LOAD_EXPRESSION_NAME = "loadStreamingData";
 
-/** Loads a collection again after its load failed: retryStreamingData(binding) */
+/** Loads a collection again after its load failed or its records became untrusted: retryStreamingData(binding) */
 export const RETRY_EXPRESSION_NAME = "retryStreamingData";
 
 /** The `ref` of the EXTERNAL state that saves a collection's changes */
@@ -146,8 +146,9 @@ const keysOf = (changes: RecordChanges<object>): string[] => [
  * Records outlive the flow that loaded them. Each declared binding, status, and source keeps one
  * collection, which later flows declaring the same ones reuse: loading it with the params of its
  * last completed load serves the kept records without calling the source. A load that didn't
- * complete, and a collection the backend may no longer match because a save's outcome is unknown,
- * aren't kept past the flow; clear() drops everything kept.
+ * complete isn't kept past the flow. Nor is a collection the backend may no longer match, because
+ * a save's outcome is unknown or clear() ran: its status says `untrusted`, and content can load it
+ * again with retryStreamingData. clear() drops everything kept.
  *
  * The plugin doesn't sort, search, filter, or page; whatever shows the collection does.
  */
@@ -279,7 +280,7 @@ export class StreamingDataPlugin implements PlayerPlugin {
     if (state) this.start(state, false);
   }
 
-  /** Loads the collection at `binding` again, if its last load failed */
+  /** Loads the collection at `binding` again, if its last load failed or its records are untrusted */
   retry(binding: string): void {
     const state = this.find(binding);
     if (state) this.start(state, true);
@@ -296,16 +297,24 @@ export class StreamingDataPlugin implements PlayerPlugin {
 
   /**
    * Drops the records kept from earlier flows, so the next load calls the source. The current
-   * flow's collections stay until it ends, and aren't kept after it.
+   * flow's collections stay until it ends, marked untrusted, and aren't kept after it.
    */
   clear(): void {
     this.kept.forEach((kept, slot) => {
       if (this.stateList.some((state) => state.kept === kept)) {
-        kept.untrusted = true;
+        this.distrust(kept);
       } else {
         this.kept.delete(slot);
       }
     });
+  }
+
+  /** Marks the records untrusted, and says so in the status of the current flow's collection */
+  private distrust(kept: KeptCollection): void {
+    kept.untrusted = true;
+    this.stateList
+      .filter((state) => state.kept === kept)
+      .forEach((state) => this.patchStatus(state, { untrusted: true }));
   }
 
   /** Changes records locally, without saving: merges `records` by key and drops `removed` */
@@ -462,7 +471,8 @@ export class StreamingDataPlugin implements PlayerPlugin {
 
   private start(state: CollectionState, retry: boolean): void {
     const { flowAbort } = this;
-    if (!flowAbort || (retry && !state.status.error)) return;
+    const { error, untrusted } = state.status;
+    if (!flowAbort || (retry && !error && !untrusted)) return;
 
     const params = this.resolveParams(state);
     const paramsKey = JSON.stringify(params);
@@ -715,7 +725,7 @@ export class StreamingDataPlugin implements PlayerPlugin {
       return outcome;
     } catch (error) {
       // The backend may have saved the changes before the error, such as a timeout.
-      kept.untrusted = true;
+      this.distrust(kept);
       const reason = toCollectionError(error);
       if (this.dataController === dataController) {
         this.logger?.error(
