@@ -18,13 +18,13 @@ const SWIFT_PACKAGE_SLUG = "player-ui/playerui-swift-package";
 const SWIFT_PACKAGE_REPO = `git@github.com:${SWIFT_PACKAGE_SLUG}.git`;
 const SOURCE_SLUG = "player-ui/player";
 const MANUAL_NOTE =
-  "This release was published manually with `scripts/ios-publish.js`.";
+  "This release was published manually with `scripts/ios-publish.mjs`.";
 
 const USAGE = `Release iOS by hand at a target version, for when the "iOS Publish" step in
 .circleci/config.yml failed or was skipped after the web and Android release.
 
 Usage:
-  node scripts/ios-publish.js --type <canary|next|stable> [--version <version>] [--publish]
+  node scripts/ios-publish.mjs --type <canary|next|stable> [--version <version>] [--publish]
 
   --type      Kind of release. Decides which version formats are accepted.
   --version   The target version to publish to iOS, such as 1.4.1-next.1.
