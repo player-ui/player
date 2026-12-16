@@ -13,7 +13,8 @@
 //   `git status` is clean afterwards.
 //     node scripts/ios-publish.mjs --type stable --version 1.5.1
 //     node scripts/ios-publish.mjs --type next --version 1.5.1-next.2
-// - Run with GIT_SSH_COMMAND=false and check it stops before building.
+// - Make playerui-swift-package unreachable (for example, turn off the
+//   network) and check it stops before building.
 // - Compare the zip with a release that already shipped. Build that version's
 //   tag in a git worktree, unzip bazel-bin/PlayerUI_SPM.zip, and diff it
 //   against `git archive <tag>` from playerui-swift-package.
@@ -166,6 +167,17 @@ async function release({ type, version, publish }) {
   // The build, VERSION and bazel-bin are all relative to the repo root.
   process.chdir(resolve(import.meta.dirname, ".."));
 
+  // This script and rules_player's //:ios_publish target both use the SSH URL
+  // of playerui-swift-package. If this checkout talks to GitHub over https,
+  // make git use https for that repo too, so a missing SSH key does not matter.
+  if (capture("git", ["remote", "get-url", "origin"]).startsWith("https://")) {
+    Object.assign(process.env, {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf",
+      GIT_CONFIG_VALUE_0: "git@github.com:",
+    });
+  }
+
   // The build stamps the version from VERSION. The commit of a stable release
   // already has it, so stable does not need --version.
   const originalVersion = await readFile(VERSION_FILE, "utf8");
@@ -187,8 +199,13 @@ async function release({ type, version, publish }) {
   } catch {
     fail(
       "Could not read tags from playerui-swift-package.",
-      "Check your SSH access to it.",
+      "Check that you can reach it with git, over https or SSH.",
     );
+  }
+  // Fail now instead of after the build if the push would be refused.
+  const pushAccess = `api repos/${SWIFT_PACKAGE_SLUG} --jq .permissions.push`;
+  if (publish && gh(pushAccess) !== "true") {
+    fail(`Your GitHub account cannot push to ${SWIFT_PACKAGE_SLUG}.`);
   }
   // Publishing creates a tag, so an existing tag means it is already out.
   if (publish && tags.includes(releaseVersion)) {
