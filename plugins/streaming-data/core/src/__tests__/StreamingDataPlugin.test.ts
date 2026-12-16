@@ -11,12 +11,15 @@ import type {
   SourceContext,
 } from "..";
 
-interface Item {
+export interface Item {
   id: string;
   name: string;
 }
 
-const item = (id: string, name = id.toUpperCase()): Item => ({ id, name });
+export const item = (id: string, name = id.toUpperCase()): Item => ({
+  id,
+  name,
+});
 
 const RETURNS = {
   saved: "VIEW_main",
@@ -209,7 +212,7 @@ interface SetupOptions {
   pluginsBefore?: PlayerPlugin[];
 }
 
-const setup = ({
+export const setup = ({
   content = flow,
   commitWith = saveAll,
   pluginsBefore = [],
@@ -278,7 +281,7 @@ const setup = ({
   };
 };
 
-type Setup = ReturnType<typeof setup>;
+export type Setup = ReturnType<typeof setup>;
 
 const loadAll = async (test: Setup, items: Item[]) => {
   test.evaluate("loadStreamingData('items')");
