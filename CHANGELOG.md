@@ -1,3 +1,15 @@
+# 1.5.1-next.1 (Tue Dec 15 2026)
+
+#### 🐛 Bug Fix
+
+- Add get actions for data and validation to the context plugin [#997](https://github.com/player-ui/player/pull/997) ([@tmarmer](https://github.com/tmarmer))
+
+#### Authors: 1
+
+- Thomas Marmer ([@tmarmer](https://github.com/tmarmer))
+
+---
+
 # 1.5.0 (Tue Dec 08 2026)
 
 ### Release Notes
