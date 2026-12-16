@@ -8,7 +8,8 @@
 // playerui-swift-package is authored by you.
 /* eslint-disable no-undef */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -207,28 +208,29 @@ async function release({ type, version, publish }) {
     }
   }
 
-  try {
-    await writeFile(VERSION_FILE, releaseVersion);
-    bazel("build", "--config=release", "//:PlayerUI_SPM");
-    if (!publish) {
-      console.log(
-        "Build finished. Nothing was published. Run again with --publish to push.",
-      );
-      return;
-    }
-
-    if (isStable && branch !== "main") {
-      await publishStableToOwnBranch(releaseVersion, sourceNotes);
-    } else {
-      // The target CI runs, from rules_player. It handles main and prerelease branches.
-      bazel("run", "--config=release", "//:ios_publish");
-      if (isStable) markReleaseAsManual(releaseVersion);
-    }
-    console.log(`Published ${releaseVersion}.`);
-  } finally {
-    // Leave the tree clean even if the build fails.
-    await writeFile(VERSION_FILE, originalVersion);
+  // Put VERSION back on every exit, including fail() and Ctrl-C, so the tree stays clean.
+  process.on("exit", () => writeFileSync(VERSION_FILE, originalVersion));
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => process.exit(1));
   }
+
+  writeFileSync(VERSION_FILE, releaseVersion);
+  bazel("build", "--config=release", "//:PlayerUI_SPM");
+  if (!publish) {
+    console.log(
+      "Build finished. Nothing was published. Run again with --publish to push.",
+    );
+    return;
+  }
+
+  if (isStable && branch !== "main") {
+    await publishStableToOwnBranch(releaseVersion, sourceNotes);
+  } else {
+    // The target CI runs, from rules_player. It handles main and prerelease branches.
+    bazel("run", "--config=release", "//:ios_publish");
+    if (isStable) markReleaseAsManual(releaseVersion);
+  }
+  console.log(`Published ${releaseVersion}.`);
 }
 
 const args = parseArgs(process.argv.slice(2));
