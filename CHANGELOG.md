@@ -1,3 +1,35 @@
+# 1.6.0 (Tue Dec 15 2026)
+
+### Release Notes
+
+#### Fix template placement when inserting into an array ([#935](https://github.com/player-ui/player/pull/935))
+
+Fix issue with template placement logic when expanding into an `Value` Node
+
+---
+
+#### 🚀 Enhancement
+
+- Add get actions for data and validation to the context plugin [#997](https://github.com/player-ui/player/pull/997) ([@tmarmer](https://github.com/tmarmer))
+
+#### 🐛 Bug Fix
+
+- Release main [#998](https://github.com/player-ui/player/pull/998) ([@intuit-svc](https://github.com/intuit-svc))
+- Release main [#996](https://github.com/player-ui/player/pull/996) ([@intuit-svc](https://github.com/intuit-svc))
+- chore: update MODULE.bazel.lock after package.json patch change (PLAYA-11018) [#995](https://github.com/player-ui/player/pull/995) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Release main [#994](https://github.com/player-ui/player/pull/994) ([@intuit-svc](https://github.com/intuit-svc))
+- fix(release): reset VERSION after next release; skip empty contributors commit [#990](https://github.com/player-ui/player/pull/990) ([@JunDangIntuit](https://github.com/JunDangIntuit))
+- Fix template placement when inserting into an array [#935](https://github.com/player-ui/player/pull/935) ([@KetanReddy](https://github.com/KetanReddy) [@JunDangIntuit](https://github.com/JunDangIntuit))
+
+#### Authors: 4
+
+- [@intuit-svc](https://github.com/intuit-svc)
+- [@JunDangIntuit](https://github.com/JunDangIntuit)
+- Ketan Reddy ([@KetanReddy](https://github.com/KetanReddy))
+- Thomas Marmer ([@tmarmer](https://github.com/tmarmer))
+
+---
+
 # 1.5.1-next.1 (Tue Dec 15 2026)
 
 #### 🐛 Bug Fix
