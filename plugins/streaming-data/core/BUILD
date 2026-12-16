@@ -20,4 +20,5 @@ js_pipeline(
     deps = [
         "//:node_modules/queue-microtask",
     ],
+    benchmark_envs = {"BENCH_PACKAGE_PATH": package_name()},
 )
