@@ -88,10 +88,8 @@ function remoteTags() {
 // An older one gets its own branch so fixing an old release never rewinds main.
 // Stable versions are tagged only on main or on their own branch, and a newer
 // one always goes to main, so the highest stable tag is the version on main.
-// Returns undefined for a stable version when the tags could not be read.
 function chooseBranch(version, tags) {
   if (version.includes("-")) return version.split("-")[0];
-  if (!tags) return undefined;
   const onMain = tags
     .filter((tag) => VERSION_PATTERNS.stable.test(tag))
     .sort(compareVersions)
@@ -177,7 +175,9 @@ async function release({ type, version, publish }) {
   try {
     tags = remoteTags();
   } catch {
-    if (publish) fail("Could not read tags from playerui-swift-package.");
+    fail(
+      "Could not read tags from playerui-swift-package. Check your SSH access to it.",
+    );
   }
   // The publish step creates a tag, so an existing tag means this version is already out.
   if (publish && tags.includes(releaseVersion)) {
@@ -189,9 +189,7 @@ async function release({ type, version, publish }) {
   const isStable = type === "stable";
   const branch = chooseBranch(releaseVersion, tags);
   console.log(
-    branch
-      ? `Version ${releaseVersion} (${type}) goes to the "${branch}" branch of playerui-swift-package.`
-      : `Version ${releaseVersion} (${type}): could not reach playerui-swift-package to pick the branch.`,
+    `Version ${releaseVersion} (${type}) goes to the "${branch}" branch of playerui-swift-package.`,
   );
   console.log(
     `Source commit: ${capture("git", ["rev-parse", "--short", "HEAD"])}`,
