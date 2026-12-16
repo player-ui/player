@@ -299,6 +299,33 @@ ios_pipeline(
 )
 ```
 
+## Releasing iOS manually
+
+Use this only when the web and Android release finished but the `iOS Publish` step in `.circleci/config.yml` failed or was skipped. You need write access to [`playerui-swift-package`](https://github.com/player-ui/playerui-swift-package).
+
+Before you start:
+- Use macOS, on the main repo (`player-ui/player`) commit that was released, with no uncommitted changes to tracked files.
+- Have push access to `playerui-swift-package`.
+- If you are trying to release a stable version, run `gh auth login` and make sure the release for that version exists in `player-ui/player`.
+
+Run the script with the kind of release and the version to publish. (Without `--publish` it only builds the zip locally, which can be used for testing.)
+
+```bash
+node scripts/ios-publish.js --type next --version 1.5.0-next.1 --publish
+```
+
+| `--type` | `--version` | Example |
+| --- | --- | --- |
+| `stable` | Optional. Defaults to the `VERSION` file. | `1.4.0` |
+| `next` | Required. | `1.5.0-next.1` |
+| `canary` | Required. | `1.4.1-canary.987.12345.0` |
+
+Afterwards, check that the new tag is in `playerui-swift-package`. For a stable version, check that its GitHub Release exists.
+
+<Aside type="caution">
+Publishing force-pushes the target branch. Check the version and branch the script prints before you add `--publish`.
+</Aside>
+
 ## FAQ
 - Why do the new ViewInspector tests I added keep crashing?
     
