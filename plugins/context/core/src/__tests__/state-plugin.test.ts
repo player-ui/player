@@ -10,7 +10,9 @@ import {
   dataContextKey,
   flowIdContextKey,
   flowStateContextKey,
+  getDataActionKey,
   getStateContextPlugin,
+  getValidationActionKey,
   playerStateContextKey,
   playerStatusContextKey,
   setDataActionKey,
@@ -397,6 +399,7 @@ test("clears view and validation context when transitioning to an external state
   expect(ctx.get(viewContextKey)).toBeUndefined();
   expect(ctx.get(validationContextKey)).toBeUndefined();
   expect(ctx.get(playerStateContextKey)!.view).toBeUndefined();
+  expect(ctx.get(playerStateContextKey)!.validation).toBeUndefined();
   expect(onView).toHaveBeenLastCalledWith(undefined, expect.anything());
 });
 
@@ -531,4 +534,112 @@ describe("getStateContextPlugin", () => {
         .filter((plugin) => plugin instanceof StateContextPlugin),
     ).toEqual([state]);
   });
+});
+
+/**
+ * A list whose rows are addressed through binding segments the parser
+ * resolves to an index: a nested `{{current}}` reference and a query. A plain
+ * dotted-path read of the serialized model cannot resolve either.
+ */
+const indexedFlow = {
+  id: "flow-indexed",
+  views: [
+    {
+      id: "view-1",
+      type: "input",
+      binding: "items.{{current}}.name",
+      label: { asset: { id: "label", type: "text", value: "Name" } },
+    },
+  ],
+  data: {
+    current: 1,
+    items: [
+      { id: "a", name: "Ada" },
+      { id: "b", name: "" },
+    ],
+  },
+  schema: {
+    ROOT: { items: { type: "ItemType", isArray: true } },
+    ItemType: {
+      name: {
+        type: "StringType",
+        validation: [{ type: "required", trigger: "load" }],
+      },
+    },
+  },
+  navigation: validationFlow.navigation,
+};
+
+test("get actions are absent until a flow starts and cleared when it ends", async () => {
+  const ctx = new ContextPlugin();
+  const player = new Player({ plugins: [ctx, new StateContextPlugin()] });
+
+  expect(ctx.get(getDataActionKey)).toBeUndefined();
+  expect(ctx.get(getValidationActionKey)).toBeUndefined();
+
+  player.start(minimalFlow as any);
+  expect(typeof ctx.get(getDataActionKey)).toBe("function");
+  expect(typeof ctx.get(getValidationActionKey)).toBe("function");
+
+  (player.getState() as any).controllers.flow.transition("Next");
+  await vitest.waitFor(() => expect(ctx.history()).toHaveLength(1));
+
+  expect(ctx.get(getDataActionKey)).toBeUndefined();
+  expect(ctx.get(getValidationActionKey)).toBeUndefined();
+});
+
+test("aggregate surfaces data.get and validation.get", () => {
+  const ctx = new ContextPlugin();
+  const player = new Player({
+    plugins: [
+      ctx,
+      new StateContextPlugin(),
+      new CommonTypesPlugin(),
+      new ReferenceAssetsPlugin(),
+    ],
+  });
+
+  // Other tests mutate the shared flow's data in place; reset it here.
+  player.start({ ...validationFlow, data: { data: { name: "Ada" } } } as any);
+
+  const snapshot = ctx.get(playerStateContextKey)!;
+  expect(snapshot.data!.get!("data.name")).toBe("Ada");
+  expect(snapshot.validation!.get!("data.name")).toEqual([]);
+  expect(snapshot.validation!.canTransition).toBe(true);
+});
+
+test("get actions resolve index placeholders the way the parser does", () => {
+  const ctx = new ContextPlugin();
+  const player = new Player({
+    plugins: [
+      ctx,
+      new StateContextPlugin(),
+      new CommonTypesPlugin(),
+      new ReferenceAssetsPlugin(),
+    ],
+  });
+
+  player.start(structuredClone(indexedFlow) as any);
+
+  const getData = ctx.get(getDataActionKey)!;
+  const getValidation = ctx.get(getValidationActionKey)!;
+  const model = ctx.get(dataContextKey) as {
+    items: Array<{ name: string }>;
+  };
+
+  // A naive dotted-path walk of the serialized model finds nothing.
+  const naive = "items.{{current}}.name"
+    .split(".")
+    .reduce<any>((acc, segment) => acc?.[segment], model);
+  expect(naive).toBeUndefined();
+
+  expect(getData("items.{{current}}.name")).toBe("");
+  expect(getData('items[id="a"].name')).toBe("Ada");
+  expect(getData("items.1.name")).toBe("");
+
+  const nested = getValidation("items.{{current}}.name");
+  expect(nested).toHaveLength(1);
+  expect(nested[0]).toMatchObject({ severity: "error", blocking: true });
+  expect(getValidation('items[id="b"].name')).toEqual(nested);
+  expect(getValidation('items[id="a"].name')).toEqual([]);
 });
