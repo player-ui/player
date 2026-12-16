@@ -7,7 +7,8 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-dirty=$(git status --porcelain)
+# --untracked-files=normal so a user/CI git config of status.showUntrackedFiles=no cannot hide new files.
+dirty=$(git status --porcelain --untracked-files=normal)
 
 if [ -n "$dirty" ]; then
   {

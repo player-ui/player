@@ -5,16 +5,18 @@ set -u -o pipefail
 
 SCRIPT_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-clean-tree.sh"
 FAILURES=0
+TMP_ROOT=$(mktemp -d)
+trap 'rm -rf "$TMP_ROOT"' EXIT
 
 # Creates a fresh repo with one committed file and an ignored pattern; echoes its path.
 new_repo() {
   local dir
-  dir=$(mktemp -d)
+  dir=$(mktemp -d "$TMP_ROOT/repo.XXXXXX")
   git -C "$dir" init -q
   git -C "$dir" config user.email "test@example.com"
   git -C "$dir" config user.name "test"
   mkdir -p "$dir/scripts" "$dir/sub"
-  cp "$SCRIPT_SRC" "$dir/scripts/check-clean-tree.sh" 2>/dev/null || true
+  cp "$SCRIPT_SRC" "$dir/scripts/check-clean-tree.sh"
   echo "ignored.txt" > "$dir/.gitignore"
   echo "tracked" > "$dir/tracked.txt"
   git -C "$dir" add -A
@@ -61,6 +63,14 @@ test_untracked_file_fails() {
   assert "untracked file is named" '[[ "$STDERR" == *new.txt* ]]'
 }
 
+test_untracked_file_fails_even_if_git_config_hides_untracked() {
+  local repo; repo=$(new_repo)
+  git -C "$repo" config status.showUntrackedFiles no
+  echo "x" > "$repo/new.txt"
+  run_check "$repo"
+  assert "untracked file fails when status.showUntrackedFiles=no" '[ "$STATUS" -eq 1 ]'
+}
+
 test_ignored_file_passes() {
   local repo; repo=$(new_repo)
   echo "x" > "$repo/ignored.txt"
@@ -78,6 +88,7 @@ test_runs_from_subdirectory() {
 test_clean_tree_passes
 test_modified_tracked_file_fails_and_names_file
 test_untracked_file_fails
+test_untracked_file_fails_even_if_git_config_hides_untracked
 test_ignored_file_passes
 test_runs_from_subdirectory
 
