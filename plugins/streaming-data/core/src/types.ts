@@ -9,7 +9,10 @@ export interface RecordBatch<R> {
 export interface SourceContext {
   /** The collection's `params` with every template resolved, as they were when loading started */
   params: Readonly<Record<string, unknown>>;
-  /** Aborted when the flow ends or a new load replaces this one */
+  /**
+   * For a load, aborted when the flow ends or a new load replaces this one. A save's isn't aborted:
+   * its result still merges into the records after the flow ends.
+   */
   signal: AbortSignal;
 }
 
@@ -97,11 +100,18 @@ export interface CollectionStatus {
   started: boolean;
   loading: boolean;
   completed: boolean;
+  /** True when the load served the records an earlier flow kept, without calling the source */
+  reused: boolean;
   loadedBatches: number;
   totalBatches?: number;
   loadedRecords: number;
   /** True while a save is in flight */
   committing: boolean;
+  /**
+   * True when the backend may no longer match the records, such as after a save whose `commit`
+   * threw. A later flow loads them from the source; retryStreamingData does it in this one.
+   */
+  untrusted: boolean;
   lastCommit?: LastCommit;
   /** Why loading failed, if it did */
   error?: CollectionError;
