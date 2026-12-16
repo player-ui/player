@@ -30,7 +30,7 @@ import { join, resolve } from "node:path";
 
 const VERSION_FILE = "VERSION";
 const SWIFT_PACKAGE_SLUG = "player-ui/playerui-swift-package";
-const SWIFT_PACKAGE_REPO = `git@github.com:${SWIFT_PACKAGE_SLUG}.git`;
+const SWIFT_PACKAGE_REPO = `https://github.com/${SWIFT_PACKAGE_SLUG}.git`;
 const SOURCE_SLUG = "player-ui/player";
 const MANUAL_NOTE =
   "This release was published manually with `scripts/ios-publish.mjs`.";
@@ -167,16 +167,13 @@ async function release({ type, version, publish }) {
   // The build, VERSION and bazel-bin are all relative to the repo root.
   process.chdir(resolve(import.meta.dirname, ".."));
 
-  // This script and rules_player's //:ios_publish target both use the SSH URL
-  // of playerui-swift-package. If this checkout talks to GitHub over https,
-  // make git use https for that repo too, so a missing SSH key does not matter.
-  if (capture("git", ["remote", "get-url", "origin"]).startsWith("https://")) {
-    Object.assign(process.env, {
-      GIT_CONFIG_COUNT: "1",
-      GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf",
-      GIT_CONFIG_VALUE_0: "git@github.com:",
-    });
-  }
+  // rules_player's //:ios_publish target clones playerui-swift-package from
+  // an SSH URL hardcoded in BUILD.bazel. Make git use https for it instead.
+  Object.assign(process.env, {
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf",
+    GIT_CONFIG_VALUE_0: "git@github.com:",
+  });
 
   // The build stamps the version from VERSION. The commit of a stable release
   // already has it, so stable does not need --version.
@@ -199,7 +196,7 @@ async function release({ type, version, publish }) {
   } catch {
     fail(
       "Could not read tags from playerui-swift-package.",
-      "Check that you can reach it with git, over https or SSH.",
+      "Check that you can reach it with git.",
     );
   }
   // Fail now instead of after the build if the push would be refused.
