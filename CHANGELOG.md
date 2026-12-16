@@ -1,3 +1,23 @@
+# 1.6.1-next.0 (Wed Dec 16 2026)
+
+### Release Notes
+
+#### feat(streaming-data): keep collections across flows ([#993](https://github.com/player-ui/player/pull/993))
+
+The Streaming Data Plugin keeps a collection's records across flows. Loading a collection with the params of its last completed load serves the kept records without calling the source. Call `clear()` on the plugin when the backend may have changed outside `commit-records` saves. The status's new `untrusted` field says when the records may be out of date, and `retryStreamingData` reloads them. The status's new `reused` field is true when a load served kept records.
+
+---
+
+#### 🐛 Bug Fix
+
+- feat(streaming-data): keep collections across flows [#993](https://github.com/player-ui/player/pull/993) ([@shahabdsh](https://github.com/shahabdsh))
+
+#### Authors: 1
+
+- Shahab Deljoo ([@shahabdsh](https://github.com/shahabdsh))
+
+---
+
 # 1.6.0 (Tue Dec 15 2026)
 
 ### Release Notes
