@@ -306,7 +306,8 @@ Use this only when the web and Android release finished but the `iOS Publish` st
 Before you start:
 - Use macOS, on the main repo (`player-ui/player`) commit that was released, with no uncommitted changes to tracked files.
 - Have push access to `playerui-swift-package`.
-- If you are trying to release a stable version, run `gh auth login` and make sure the release for that version exists in `player-ui/player`.
+-Run `gh auth login --hostname github.com --git-protocol https --web`, then `gh auth setup-git`. This will set up git creds properly, provided you have push access to the ios repo.
+- If you are trying to release a stable version, make sure the release for that version exists in `player-ui/player`.
 
 Run the script with the kind of release and the version to publish. (Without `--publish` it only builds the zip locally, which can be used for testing.)
 
@@ -320,11 +321,11 @@ node scripts/ios-publish.mjs --type next --version 1.5.0-next.1 --publish
 | `next` | Required. | `1.5.0-next.1` |
 | `canary` | Required. | `1.4.1-canary.987.12345.0` |
 
+The script never pushes to `main`. It adds a commit and a tag to a new branch named exactly for the version, such as `1.5.0-next.1`, and fails if that branch or tag already exists. Check the version and branch it prints before you add `--publish`.
+
 Afterwards, check that the new tag is in `playerui-swift-package`. For a stable version, check that its GitHub Release exists.
 
-<Aside type="caution">
-Publishing force-pushes the target branch. Check the version and branch the script prints before you add `--publish`.
-</Aside>
+To undo a publish, delete the tag and the branch in `playerui-swift-package`, and for a stable version the GitHub Release. The script prints these when it finishes.
 
 ## FAQ
 - Why do the new ViewInspector tests I added keep crashing?
