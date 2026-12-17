@@ -49,25 +49,24 @@ export function remoteRefs() {
   return refs;
 }
 
-// CI already names a branch for the version before the dash, such as 1.6.1 for
-// 1.6.1-next.0, and publishes stable versions to main. A stable version branch
-// gets a "-manual" suffix so it never collides with those.
-export const branchName = (version, isStable) =>
-  isStable ? `${version}-manual` : version;
+// The "-manual" suffix keeps the branch apart from the branches CI makes, such
+// as 1.6.1 for 1.6.1-next.0, and from the tag, which is named for the version.
+// A branch and a tag with the same name make short git commands ambiguous.
+export const branchName = (version) => `${version}-manual`;
 
 // What to delete in playerui-swift-package to undo a publish of this version.
 export const undoSteps = (version, isStable) =>
   [
     `the ${version} tag`,
-    `the ${branchName(version, isStable)} branch`,
+    `the ${branchName(version)} branch`,
     ...(isStable ? ["the GitHub Release"] : []),
   ].join(", ");
 
 // Stops before the build if the publish could not finish, or if the tag or
 // branch is taken. Never reuse either, so a publish can always be undone by
 // deleting them.
-export function checkCanPublish(version, isStable, refs) {
-  const branch = branchName(version, isStable);
+export function checkCanPublish(version, refs) {
+  const branch = branchName(version);
   // gh creates the GitHub Release, so it has to be signed in too.
   try {
     gh("auth status");
@@ -174,7 +173,7 @@ function isHigher(version, other) {
 // matching release.
 export async function publishVersion(version, isStable, sourceNotes) {
   try {
-    await pushToNewBranch(version, branchName(version, isStable));
+    await pushToNewBranch(version, branchName(version));
     if (isStable) createGithubRelease(version, sourceNotes);
   } catch (error) {
     fail(

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 //
-// Publishes iOS by hand, for when the "iOS Publish" step in .circleci/config.yml 
-// failed or was skipped after the web and Android release. Run it without 
+// Publishes iOS by hand, for when the "iOS Publish" step in .circleci/config.yml
+// failed or was skipped after the web and Android release. Run it without
 // arguments for usage.
 //
 // For safety, the manual release is designed to be completely undoable and will
 // not overwrite existing releases.
 //
 // Unlike CI, this script never pushes to main and never force-pushes. Each version
-// goes to a new branch in playerui-swift-package named for the version, such as
-// 1.5.1-next.2, or with "-manual" added for stable versions, such as 1.5.1-manual.
-// It fails if that branch or the tag already exists.
+// goes to a new branch in playerui-swift-package named for the version with
+// "-manual" added, such as 1.5.1-next.2-manual. It fails if that branch or the
+// tag already exists.
 //
 // The commit and tag are authored as your GitHub account, using its public name
 // and noreply email.
@@ -86,10 +86,10 @@ async function release({ version, publish }) {
       "Check that you can reach it with git.",
     );
   }
-  if (publish) checkCanPublish(version, isStable, refs);
+  if (publish) checkCanPublish(version, refs);
 
   console.log(`Version: ${version} (${type})`);
-  const branch = branchName(version, isStable);
+  const branch = branchName(version);
   console.log(`Branch in playerui-swift-package: ${branch}`);
   console.log(
     `Source commit: ${capture("git", ["rev-parse", "--short", "HEAD"])}`,
