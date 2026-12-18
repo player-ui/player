@@ -75,6 +75,8 @@ commands:
           command: |
             source ~/.bashrc
             npx pnpm@10.18.1 install --frozen-lockfile
+            # Fail before publishing anything if the tree is dirty (e.g. uncommitted lockfiles)
+            ./scripts/check-clean-tree.sh
             npx pnpm@10.18.1 exec auto shipit -vv --only-graduate-with-release-label
           no_output_timeout: 40m
       - run:
@@ -138,6 +140,10 @@ jobs:
           at: ~/player
 
       - run: bazel build --config=ci -- $(bazel query 'filter("native_bundle$", //...)')
+
+      - run:
+          name: Check working tree is clean
+          command: ./scripts/check-clean-tree.sh
 
       - persist_to_workspace:
           root: .
