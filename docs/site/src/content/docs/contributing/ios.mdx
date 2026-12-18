@@ -299,6 +299,34 @@ ios_pipeline(
 )
 ```
 
+## Releasing iOS manually
+
+Use this only when the web and Android release finished but the `iOS Publish` step in `.circleci/config.yml` failed or was skipped. You need write access to [`playerui-swift-package`](https://github.com/player-ui/playerui-swift-package).
+
+Before you start:
+- Use macOS, on the main repo (`player-ui/player`) commit that was released, with no uncommitted changes to tracked files.
+- Have push access to `playerui-swift-package`.
+- Run `gh auth login --hostname github.com --git-protocol https --web`, then `gh auth setup-git`. This will set up git creds properly, provided you have push access to the ios repo.
+- If you are trying to release a stable version, make sure the release for that version exists in `player-ui/player`.
+
+Run the script with the version to publish. The format of the version decides the kind of release. (Without `--publish` it only builds the zip locally, which can be used for testing.)
+
+```bash
+node scripts/ios-manual/publish.mjs --version 1.5.0-next.1 --publish
+```
+
+| Kind | `--version` format | Example |
+| --- | --- | --- |
+| stable | `X.Y.Z` | `1.4.0` |
+| next | `X.Y.Z-next.N` | `1.5.0-next.1` |
+| canary | `X.Y.Z--canary.…` | `1.4.1--canary.987.12345` |
+
+The script never pushes to `main`. It adds a commit and a tag to a new branch, and fails if that branch or tag already exists. The branch is named for the version with `-manual` added, such as `1.5.0-next.1-manual`, so it never collides with the branches CI makes or with the tag. Check the version and branch it prints before you add `--publish`.
+
+Afterwards, check that the new tag is in `playerui-swift-package`. For a stable version, check that its GitHub Release exists.
+
+To undo a publish, delete the tag and the branch in `playerui-swift-package`, and for a stable version the GitHub Release. The script prints these when it finishes.
+
 ## FAQ
 - Why do the new ViewInspector tests I added keep crashing?
     
