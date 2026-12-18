@@ -8,8 +8,8 @@
     <url>https://player-ui.github.io</url>
     <licenses>
         <license>
-            <name>Apache License, Version 2.0</name>
-            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
         </license>
     </licenses>
     <developers>
@@ -25,10 +25,10 @@
         </developer>
     </developers>
     <scm>
-        <connection>https://github.com/player-ui/player-ui.git</connection>
-        <developerConnection>https://github.com/player-ui/player-ui.git</developerConnection>
-        <tag>v{version}</tag>
-        <url>https://github.com/player-ui/player-ui.git</url>
+        <connection>scm:git:https://github.com/player-ui/player.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/player-ui/player.git</developerConnection>
+        <tag>{version}</tag>
+        <url>https://github.com/player-ui/player</url>
     </scm>
 
     <groupId>{groupId}</groupId>
