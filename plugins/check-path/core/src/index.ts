@@ -119,6 +119,22 @@ export class CheckPathPlugin implements PlayerPlugin {
 
             return value;
           });
+
+          // Forget the nodes that left the view. A resolved node keeps its
+          // parents, so each would keep the tree of the update that resolved it.
+          resolver.hooks.afterUpdate.tap(this.name, () => {
+            viewInfo.resolvedMap.forEach(({ resolved }, node) => {
+              if (!resolver.getSourceNode(resolved)) {
+                viewInfo.resolvedMap.delete(node);
+              }
+            });
+
+            viewInfo.assetIdMap.forEach((node, id) => {
+              if (!resolver.getSourceNode(node)) {
+                viewInfo.assetIdMap.delete(id);
+              }
+            });
+          });
         });
       });
     });

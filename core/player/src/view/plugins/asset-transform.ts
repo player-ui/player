@@ -104,6 +104,16 @@ export class AssetTransformCorePlugin {
 
       resolver.hooks.afterUpdate.tap("asset-transform", () => {
         lastUpdatedNode = undefined;
+
+        // Forget the state of the nodes this update didn't reach. Dynamic
+        // templates and other plugins make new nodes on every update, and the
+        // state of the ones they replace would otherwise pile up.
+        const reached = resolver.getResolveCache();
+        this.stateStore.forEach((_, node) => {
+          if (!reached.has(node)) {
+            this.stateStore.delete(node);
+          }
+        });
       });
 
       resolver.hooks.skipResolve.tap("asset-transform", (skip, node) => {
